@@ -1,0 +1,85 @@
+# Kellervorrat
+
+Offline-fähige Vorrats-App (PWA) für den Keller: Barcode-Scanner mit Open Food Facts,
+MHD-Ampel, FIFO-Sortierung, Mindestbestand mit Einkaufsliste, Lagerorte, Dark Mode,
+JSON/CSV-Backup. Reines HTML/CSS/JavaScript ohne Build-Schritt, alle Daten bleiben
+lokal im Browser (IndexedDB).
+
+## Projektstruktur
+
+```
+kellervorrat/
+├── index.html              App-Gerüst: Kopfzeile, Dashboard, Liste, Dialoge
+├── manifest.webmanifest    PWA-Manifest (installierbar auf dem Homescreen)
+├── sw.js                   Service Worker: speichert alle App-Dateien für den Offline-Betrieb
+├── css/
+│   └── styles.css          Mobile-First-Design, große Touch-Flächen, Hell/Dunkel
+├── js/
+│   ├── app.js              Einstieg: Zustand, Ereignisse, Scan-Ablauf, Menü, Import/Export
+│   ├── db.js               IndexedDB-Zugriff (Fallback: LocalStorage)
+│   ├── items.js            Fachlogik: Kategorien, Einheiten, MHD-Ampel, Sortierung, Filter, Einkaufsliste
+│   ├── ui.js               Rendern von Dashboard, Liste, Einkaufsliste, Toasts, Bestätigungen
+│   ├── form.js             Eingabemaske Anlegen/Bearbeiten
+│   ├── scanner.js          Kamera-Scanner (html5-qrcode, nutzt BarcodeDetector wenn vorhanden)
+│   ├── openfoodfacts.js    Produktabruf über Open Food Facts + lokaler Barcode-Speicher
+│   ├── backup.js           Export/Import als JSON und CSV (Excel-freundlich, Semikolon)
+│   ├── reminders.js        MHD-Erinnerungen: Einstellungen, Berechtigung, Prüfung anstoßen
+│   ├── sample-data.js      Beispieldaten für den ersten Start
+│   └── utils.js            Hilfsfunktionen (Datum, Zahlen, Escaping, Download)
+├── vendor/
+│   └── html5-qrcode.min.js Scanner-Bibliothek v2.3.8 (lokal, damit sie offline geht; Apache-2.0)
+└── icons/                  App-Icons (SVG + PNG, inkl. maskable)
+```
+
+## Starten
+
+Die App braucht einen kleinen Webserver (ES-Module und Service Worker funktionieren nicht per `file://`).
+
+```bash
+cd kellervorrat
+npx serve .            # oder: python3 -m http.server 8080
+```
+
+Dann `http://localhost:3000` (bzw. `:8080`) im Browser öffnen.
+
+### Auf dem Handy nutzen
+
+Kamera und Offline-Modus brauchen **HTTPS** (Ausnahme: `localhost`). Am einfachsten:
+
+1. Ordner auf einen kostenlosen statischen Hoster legen, z. B. GitHub Pages, Netlify oder Cloudflare Pages.
+2. Die HTTPS-Adresse in Chrome auf dem Android-Handy öffnen.
+3. Menü ⋮ → **„Zum Startbildschirm hinzufügen" / „App installieren"**.
+4. Einmal online öffnen, danach läuft alles auch im Keller ohne Netz.
+
+## Funktionen im Überblick
+
+- **Schnell erfassen:** „+" unten rechts öffnet die Maske; Schnellwahl fürs MHD (+1 Monat … +2 Jahre).
+- **Scannen:** Barcode-Button über dem „+". Gefundene Produkte werden vorausgefüllt.
+  Ist der Barcode schon im Vorrat, kannst du direkt +1/−1 buchen oder eine neue Charge (anderes MHD) anlegen.
+  Ohne Netz: manuell ausfüllen, der Barcode wird gemerkt und beim nächsten Scan erkannt.
+- **+1 / −1** direkt in der Liste. Bei 0 bleibt der Artikel (blass) stehen, damit der Mindestbestand greift.
+- **MHD-Ampel:** Rot = abgelaufen oder < 7 Tage, Gelb = < 30 Tage, Grün = länger. Standard-Sortierung FIFO.
+- **Dashboard:** Antippen der Kacheln filtert die Liste („Bald ablaufend", „Nachkaufen nötig").
+- **Einkaufsliste** (Wagen-Symbol): Artikel unter Mindestbestand; „Gekauft" füllt auf, „Liste teilen" schickt sie z. B. per WhatsApp.
+- **Backup** (Menü ⋮): JSON (vollständig) oder CSV (für Excel). Import wahlweise zusammenführen oder ersetzen.
+- **MHD-Erinnerungen** (Menü ⋮): Benachrichtigung X Tage vor Ablauf (3/7/14/30) und noch einmal bei Ablauf,
+  pro Artikel nur einmal je Stufe, mehrere Artikel gebündelt. Antippen öffnet „Bald ablaufend".
+- **Dark Mode:** automatisch nach System oder fest im Menü.
+
+## Grenzen der Erinnerungen (ohne Server)
+
+Die App hat keinen Server, deshalb gibt es keine echten Push-Nachrichten. Geprüft wird:
+
+1. **Immer beim Öffnen** der App und bei jeder Rückkehr in die App.
+2. **Im Hintergrund** über *Periodic Background Sync*, nur in Chrome/Android und nur, wenn die App
+   installiert ist („Zum Startbildschirm hinzufügen"). Chrome entscheidet selbst, wie oft, meist etwa
+   einmal am Tag und nur mit Netz. Selten genutzte Apps bekommen weniger oder gar keine Hintergrund-Prüfungen.
+   Firefox und Safari/iOS unterstützen das nicht.
+
+Wer zuverlässige tägliche Pushes braucht, bräuchte einen kleinen Server (Web Push), der die MHD-Daten kennt.
+
+## Anpassen
+
+- Kategorien, Einheiten, Standard-Lagerorte: `js/items.js` (`CATEGORIES`, `UNITS`, `DEFAULT_LOCATIONS`)
+- Ampel-Grenzen: `EXPIRY_RED_DAYS`, `EXPIRY_YELLOW_DAYS` in `js/items.js`
+- Nach Code-Änderungen `VERSION` in `sw.js` erhöhen, damit installierte Apps die neuen Dateien laden.

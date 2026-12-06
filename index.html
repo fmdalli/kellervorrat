@@ -1,0 +1,305 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#1f6f5c" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#12181b" media="(prefers-color-scheme: dark)">
+  <meta name="description" content="Offline-Vorratsverwaltung für den Keller mit Barcode-Scanner und MHD-Überwachung.">
+  <title>Kellervorrat</title>
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="icons/icon-192.png">
+  <link rel="stylesheet" href="css/styles.css">
+  <script>
+    // Theme vor dem ersten Rendern setzen, damit nichts aufblitzt.
+    (function () {
+      var t = localStorage.getItem('kellervorrat:theme') || 'auto';
+      document.documentElement.dataset.theme = t;
+    })();
+  </script>
+</head>
+<body>
+  <header class="app-header">
+    <div class="brand">
+      <img src="icons/icon.svg" alt="" width="32" height="32">
+      <div>
+        <h1>Kellervorrat</h1>
+        <p class="status" id="netStatus" aria-live="polite"></p>
+      </div>
+    </div>
+    <div class="header-actions">
+      <button class="icon-btn" id="btnShopping" aria-label="Einkaufsliste öffnen">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4h-2l-1 2v1h2l3.6 7.6-1.4 2.4c-.5 1 .2 2 1.3 2H20v-2H9.8l1.1-2h6.9c.8 0 1.4-.4 1.7-1l3.5-6.3c.3-.7-.2-1.7-1-1.7H7.4L7 4zm3 16a2 2 0 1 0 0 .01zm8 0a2 2 0 1 0 0 .01z"/></svg>
+        <span class="badge" id="shoppingBadge" hidden>0</span>
+      </button>
+      <button class="icon-btn" id="btnMenu" aria-label="Menü öffnen">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 8a2 2 0 1 0 0-4 2 2 0 0 0 0 4zm0 2a2 2 0 1 0 0 4 2 2 0 0 0 0-4zm0 6a2 2 0 1 0 0 4 2 2 0 0 0 0-4z"/></svg>
+      </button>
+    </div>
+  </header>
+
+  <main class="app-main">
+    <section class="dashboard" aria-label="Übersicht">
+      <button class="stat" data-quick="all" aria-pressed="true">
+        <span class="stat-value" id="statTotal">0</span>
+        <span class="stat-label">Gesamtartikel</span>
+      </button>
+      <button class="stat stat-warn" data-quick="expiring" aria-pressed="false">
+        <span class="stat-value" id="statExpiring">0</span>
+        <span class="stat-label">Bald ablaufend</span>
+      </button>
+      <button class="stat stat-restock" data-quick="restock" aria-pressed="false">
+        <span class="stat-value" id="statRestock">0</span>
+        <span class="stat-label">Nachkaufen nötig</span>
+      </button>
+    </section>
+
+    <section class="toolbar" aria-label="Suche und Filter">
+      <label class="search">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 4a6 6 0 1 0 3.5 10.9l4.8 4.8 1.4-1.4-4.8-4.8A6 6 0 0 0 10 4zm0 2a4 4 0 1 1 0 8 4 4 0 0 1 0-8z"/></svg>
+        <input type="search" id="search" placeholder="Suchen …" autocomplete="off" enterkeyhint="search" aria-label="Artikel suchen">
+      </label>
+      <div class="filters">
+        <select id="filterLocation" aria-label="Lagerort filtern"><option value="">Alle Lagerorte</option></select>
+        <select id="filterCategory" aria-label="Kategorie filtern"><option value="">Alle Kategorien</option></select>
+        <select id="sortBy" aria-label="Sortierung"></select>
+      </div>
+      <p class="result-info" id="resultInfo" aria-live="polite"></p>
+    </section>
+
+    <ul class="item-list" id="itemList" aria-label="Bestand"></ul>
+
+    <div class="empty" id="emptyState" hidden>
+      <p class="empty-title">Keine Artikel gefunden</p>
+      <p>Passe Suche oder Filter an, oder lege mit <strong>+</strong> einen neuen Artikel an.</p>
+      <button class="btn" id="btnResetFilters">Filter zurücksetzen</button>
+    </div>
+  </main>
+
+  <div class="fab-group">
+    <button class="fab fab-secondary" id="fabScan" aria-label="Barcode scannen">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5v4h2V5h4V3H5a2 2 0 0 0-2 2zm2 10H3v4a2 2 0 0 0 2 2h4v-2H5v-4zm14 4h-4v2h4a2 2 0 0 0 2-2v-4h-2v4zm0-16h-4v2h4v4h2V5a2 2 0 0 0-2-2zM7 7h2v10H7zm3 0h1v10h-1zm2 0h2v10h-2zm3 0h1v10h-1zm2 0h1v10h-1z"/></svg>
+    </button>
+    <button class="fab" id="fabAdd" aria-label="Artikel hinzufügen">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M11 5h2v6h6v2h-6v6h-2v-6H5v-2h6z"/></svg>
+    </button>
+  </div>
+
+  <!-- Artikel anlegen / bearbeiten -->
+  <dialog id="itemDialog" class="sheet" aria-labelledby="itemDialogTitle">
+    <form id="itemForm" method="dialog" novalidate>
+      <header class="sheet-header">
+        <h2 id="itemDialogTitle">Neuer Artikel</h2>
+        <button type="button" class="icon-btn" data-close aria-label="Schließen">✕</button>
+      </header>
+      <div class="sheet-body">
+        <div class="product-hint" id="productHint" hidden></div>
+
+        <label class="field">
+          <span>Barcode</span>
+          <div class="input-row">
+            <input name="barcode" inputmode="numeric" autocomplete="off" placeholder="optional">
+            <button type="button" class="btn btn-ghost" id="btnFormScan" aria-label="Barcode scannen">Scannen</button>
+          </div>
+        </label>
+
+        <label class="field">
+          <span>Name *</span>
+          <input name="name" required autocomplete="off" placeholder="z. B. Passierte Tomaten" enterkeyhint="next">
+          <small class="error" data-error-for="name"></small>
+        </label>
+
+        <label class="field">
+          <span>Marke</span>
+          <input name="brand" autocomplete="off" placeholder="optional">
+        </label>
+
+        <label class="field">
+          <span>Kategorie</span>
+          <select name="category"></select>
+        </label>
+
+        <div class="field-row">
+          <label class="field">
+            <span>Menge</span>
+            <div class="stepper">
+              <button type="button" class="step" data-step="-1" aria-label="Menge verringern">−</button>
+              <input name="quantity" inputmode="decimal" value="1" aria-label="Menge">
+              <button type="button" class="step" data-step="1" aria-label="Menge erhöhen">+</button>
+            </div>
+          </label>
+          <label class="field">
+            <span>Einheit</span>
+            <select name="unit"></select>
+          </label>
+        </div>
+
+        <label class="field">
+          <span>Mindesthaltbarkeitsdatum (MHD)</span>
+          <input type="date" name="mhd">
+          <div class="chips" role="group" aria-label="MHD Schnellauswahl">
+            <button type="button" class="chip" data-mhd="1m">+1 Monat</button>
+            <button type="button" class="chip" data-mhd="6m">+6 Monate</button>
+            <button type="button" class="chip" data-mhd="12m">+1 Jahr</button>
+            <button type="button" class="chip" data-mhd="24m">+2 Jahre</button>
+            <button type="button" class="chip" data-mhd="none">Kein MHD</button>
+          </div>
+        </label>
+
+        <div class="field-row">
+          <label class="field">
+            <span>Lagerort</span>
+            <input name="location" list="locationList" autocomplete="off" placeholder="Keller">
+          </label>
+          <label class="field">
+            <span>Bereich</span>
+            <input name="area" list="areaList" autocomplete="off" placeholder="z. B. Regal 1">
+          </label>
+        </div>
+        <datalist id="locationList"></datalist>
+        <datalist id="areaList"></datalist>
+
+        <label class="field">
+          <span>Mindestbestand <small>(darunter → Einkaufsliste)</small></span>
+          <input name="minStock" inputmode="decimal" placeholder="optional, z. B. 2">
+        </label>
+
+        <label class="field">
+          <span>Notiz</span>
+          <textarea name="notes" rows="2" placeholder="optional"></textarea>
+        </label>
+      </div>
+      <footer class="sheet-footer">
+        <button type="button" class="btn btn-danger" id="btnDelete" hidden>Löschen</button>
+        <span class="spacer"></span>
+        <button type="button" class="btn btn-ghost" data-close>Abbrechen</button>
+        <button type="submit" class="btn btn-primary">Speichern</button>
+      </footer>
+    </form>
+  </dialog>
+
+  <!-- Scanner -->
+  <dialog id="scanDialog" class="sheet" aria-labelledby="scanTitle">
+    <header class="sheet-header">
+      <h2 id="scanTitle">Barcode scannen</h2>
+      <button type="button" class="icon-btn" data-close aria-label="Schließen">✕</button>
+    </header>
+    <div class="sheet-body">
+      <div id="scanRegion" class="scan-region"></div>
+      <p class="scan-msg" id="scanMsg">Kamera wird gestartet …</p>
+      <form id="manualCodeForm" class="input-row">
+        <input id="manualCode" inputmode="numeric" placeholder="Code von Hand eingeben" autocomplete="off" aria-label="Barcode manuell">
+        <button class="btn btn-primary" type="submit">OK</button>
+      </form>
+    </div>
+    <footer class="sheet-footer">
+      <button type="button" class="btn btn-ghost" id="btnTorch" hidden>Licht</button>
+      <span class="spacer"></span>
+      <button type="button" class="btn btn-ghost" id="btnScanManual">Ohne Barcode anlegen</button>
+    </footer>
+  </dialog>
+
+  <!-- Barcode existiert schon -->
+  <dialog id="existsDialog" class="sheet sheet-small" aria-labelledby="existsTitle">
+    <header class="sheet-header">
+      <h2 id="existsTitle">Schon im Vorrat</h2>
+      <button type="button" class="icon-btn" data-close aria-label="Schließen">✕</button>
+    </header>
+    <div class="sheet-body">
+      <p id="existsText"></p>
+      <div class="stack">
+        <button class="btn btn-primary btn-block" id="btnExistsPlus">+1 Zugang buchen</button>
+        <button class="btn btn-block" id="btnExistsMinus">−1 Entnahme buchen</button>
+        <button class="btn btn-ghost btn-block" id="btnExistsNew">Neue Charge (anderes MHD) anlegen</button>
+      </div>
+    </div>
+  </dialog>
+
+  <!-- Einkaufsliste -->
+  <dialog id="shoppingDialog" class="sheet" aria-labelledby="shoppingTitle">
+    <header class="sheet-header">
+      <h2 id="shoppingTitle">Einkaufsliste</h2>
+      <button type="button" class="icon-btn" data-close aria-label="Schließen">✕</button>
+    </header>
+    <div class="sheet-body">
+      <p class="muted">Artikel, deren Bestand unter dem Mindestbestand liegt.</p>
+      <ul class="shopping-list" id="shoppingList"></ul>
+    </div>
+    <footer class="sheet-footer">
+      <button type="button" class="btn btn-ghost" id="btnShareList">Liste teilen / kopieren</button>
+    </footer>
+  </dialog>
+
+  <!-- Menü -->
+  <dialog id="menuDialog" class="sheet" aria-labelledby="menuTitle">
+    <header class="sheet-header">
+      <h2 id="menuTitle">Einstellungen &amp; Daten</h2>
+      <button type="button" class="icon-btn" data-close aria-label="Schließen">✕</button>
+    </header>
+    <div class="sheet-body">
+      <h3>Darstellung</h3>
+      <div class="segmented" role="radiogroup" aria-label="Farbschema">
+        <label><input type="radio" name="theme" value="auto"><span>Automatisch</span></label>
+        <label><input type="radio" name="theme" value="light"><span>Hell</span></label>
+        <label><input type="radio" name="theme" value="dark"><span>Dunkel</span></label>
+      </div>
+
+      <h3>MHD-Erinnerungen</h3>
+      <div class="reminder-box">
+        <label class="switch-row">
+          <span>
+            <strong>Benachrichtigen, wenn etwas abläuft</strong>
+            <small class="muted" id="reminderStatus"></small>
+          </span>
+          <input type="checkbox" id="reminderToggle" role="switch">
+        </label>
+        <label class="field inline-field">
+          <span>Vorlauf</span>
+          <select id="reminderDays">
+            <option value="3">3 Tage vorher</option>
+            <option value="7">7 Tage vorher</option>
+            <option value="14">14 Tage vorher</option>
+            <option value="30">30 Tage vorher</option>
+          </select>
+        </label>
+        <button class="btn btn-ghost" id="btnTestReminder">Test-Benachrichtigung senden</button>
+      </div>
+
+      <h3>Backup</h3>
+      <div class="stack">
+        <button class="btn btn-block" id="btnExportJson">Als JSON exportieren (vollständiges Backup)</button>
+        <button class="btn btn-block" id="btnExportCsv">Als CSV exportieren (Excel)</button>
+        <label class="btn btn-block file-btn">
+          JSON oder CSV importieren …
+          <input type="file" id="importFile" accept=".json,.csv,application/json,text/csv" hidden>
+        </label>
+      </div>
+
+      <h3>Daten</h3>
+      <div class="stack">
+        <button class="btn btn-block" id="btnSample">Beispieldaten hinzufügen</button>
+        <button class="btn btn-block btn-danger" id="btnClearAll">Alle Artikel löschen</button>
+      </div>
+      <p class="muted small" id="storageInfo"></p>
+    </div>
+  </dialog>
+
+  <!-- Bestätigung (ersetzt window.confirm) -->
+  <dialog id="confirmDialog" class="sheet sheet-small" aria-labelledby="confirmTitle">
+    <form method="dialog">
+      <header class="sheet-header"><h2 id="confirmTitle">Sicher?</h2></header>
+      <div class="sheet-body"><p id="confirmText"></p><div id="confirmExtra"></div></div>
+      <footer class="sheet-footer">
+        <span class="spacer"></span>
+        <button class="btn btn-ghost" value="cancel">Abbrechen</button>
+        <button class="btn btn-primary" value="ok" id="confirmOk">OK</button>
+      </footer>
+    </form>
+  </dialog>
+
+  <div class="toast-host" id="toastHost" aria-live="polite"></div>
+
+  <script type="module" src="js/app.js"></script>
+</body>
+</html>
