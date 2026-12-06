@@ -40,6 +40,7 @@ export function createItem(data = {}) {
     minStock,
     notes: String(data.notes || '').trim(),
     sample: !!data.sample,
+    needsLookup: !!data.needsLookup,
     createdAt: data.createdAt || now,
     updatedAt: now,
   };

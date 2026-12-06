@@ -17,13 +17,17 @@
       var r = document.documentElement;
       r.dataset.theme = localStorage.getItem('kellervorrat:theme') || 'auto';
       r.dataset.size = localStorage.getItem('kellervorrat:size') || 'large';
+      var css = localStorage.getItem('kellervorrat:accentCss');
+      if (css) { var st = document.createElement('style'); st.id = 'accentStyle'; st.textContent = css; document.head.appendChild(st); }
     })();
   </script>
 </head>
 <body>
   <header class="app-header">
     <div class="brand">
-      <img src="icons/icon.svg" alt="" width="44" height="44">
+      <span class="brand-logo" aria-hidden="true">
+        <svg viewBox="0 0 64 64"><path d="M8 26 32 10l24 16v28a3 3 0 0 1-3 3H11a3 3 0 0 1-3-3z" fill="var(--hero-1)"/><rect x="16" y="31" width="32" height="3.5" rx="1.75" fill="#fff"/><rect x="16" y="45" width="32" height="3.5" rx="1.75" fill="#fff"/><rect x="18" y="35" width="6" height="10" rx="1.5" fill="#f6c445"/><rect x="26" y="37" width="5" height="8" rx="1.5" fill="#ff7a6b"/><rect x="33" y="34" width="4" height="11" rx="1.5" fill="#7fc4ff"/><rect x="39" y="38" width="6" height="7" rx="1.5" fill="#f6c445"/></svg>
+      </span>
       <div>
         <h1>Kellervorrat</h1>
         <p class="header-sub" id="headerSub"></p>
@@ -205,7 +209,7 @@
       <ul class="shopping-list" id="shoppingList"></ul>
     </div>
     <footer class="sheet-footer">
-      <button type="button" class="btn btn-big btn-grow" id="btnShareList">Liste verschicken</button>
+      <button type="button" class="btn btn-big btn-grow" id="btnShareList">Liste verschicken (z. B. WhatsApp)</button>
     </footer>
   </dialog>
 
@@ -235,6 +239,10 @@
           <select id="sortBy"></select></label>
       </section>
 
+      <button class="btn btn-big menu-row" id="btnSpeakSoon">
+        <span>Vorlesen, was bald abläuft</span>
+      </button>
+
       <section class="menu-section">
         <h3>Erinnerungen</h3>
         <label class="switch-row">
@@ -262,7 +270,10 @@
           <label><input type="radio" name="size" value="large"><span>Groß</span></label>
           <label><input type="radio" name="size" value="normal"><span>Normal</span></label>
         </div>
-        <span class="label">Farben</span>
+        <span class="label">Farbe</span>
+        <div class="swatches" id="swatches" role="radiogroup" aria-label="Farbe der App"></div>
+        <p class="color-note">Jede Farbe wird automatisch so angepasst, dass die Schrift gut lesbar bleibt.</p>
+        <span class="label">Hell oder dunkel</span>
         <div class="segmented" role="radiogroup" aria-label="Farbschema">
           <label><input type="radio" name="theme" value="auto"><span>Automatisch</span></label>
           <label><input type="radio" name="theme" value="light"><span>Hell</span></label>

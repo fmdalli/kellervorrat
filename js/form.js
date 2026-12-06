@@ -12,6 +12,7 @@ const form = () => $('#itemForm');
 const el = () => form().elements;
 
 let current = null; // bearbeiteter Artikel oder null bei Neuanlage
+let extra = {};     // Zusatzangaben bei Neuanlage (z. B. später erkennen)
 let handlers = { onSave: null, onDelete: null, onScan: null };
 
 export function initForm({ onSave, onDelete, onScan }) {
@@ -40,7 +41,7 @@ export function initForm({ onSave, onDelete, onScan }) {
       return;
     }
     const before = current;
-    const item = createItem({ ...(current || {}), ...data, sample: false });
+    const item = createItem({ ...(current || {}), ...extra, ...data, sample: false });
     closeDialog(dlg());
     await handlers.onSave(item, before);
   });
@@ -145,6 +146,7 @@ function showError(field, msg) {
  */
 export function openItemForm({ item = null, prefill = {}, hint = '', locations = [], title = '' } = {}) {
   current = item;
+  extra = item ? {} : { needsLookup: !!prefill.needsLookup };
   const f = form();
   const e = el();
   f.reset();

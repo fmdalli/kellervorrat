@@ -17,6 +17,9 @@ import {
 } from './ui.js';
 import { debounce, escapeHtml, formatDate, formatNumber } from './utils.js';
 import * as reminders from './reminders.js';
+import * as theme from './theme.js';
+import * as speech from './speech.js';
+import { PLACEHOLDER_NAME } from './ui.js';
 
 const FILTER_KEY = 'kellervorrat:filters';
 const THEME_KEY = 'kellervorrat:theme';
@@ -53,6 +56,8 @@ async function main() {
   autobackup.dailySnapshot(state.items);
   autobackup.requestPersistence();
 
+  theme.applyAccent(theme.currentAccent());
+  renderSwatches();
   wireDialogClosers();
   initForm({ onSave: saveItem, onDelete: removeItem, onScan: () => openScanner('form') });
   wireEvents();
@@ -61,6 +66,7 @@ async function main() {
   renderAll();
   registerServiceWorker();
   reminders.startAutoCheck();
+  syncPending();
   window.addEventListener('hashchange', () => { applyHashFilter(); renderAll(); });
 }
 
@@ -73,6 +79,17 @@ function applyHashFilter() {
 }
 
 // --- Rendern -------------------------------------------------------------------------
+
+function noticeInfo() {
+  return {
+    expiring: stats(state.items).expiring,
+    restock: shoppingList(state.items).length,
+    samples: state.items.some((x) => x.sample),
+    pending: state.items.filter((x) => x.needsLookup).length,
+    online: navigator.onLine,
+    filterText: filterText(),
+  };
+}
 
 function filterText() {
   const f = state.filters;
@@ -90,14 +107,12 @@ function filterText() {
 function renderAll() {
   const s = stats(state.items);
   const shop = shoppingList(state.items);
-  renderNotices({
-    expiring: s.expiring,
-    restock: shop.length,
-    samples: state.items.some((x) => x.sample),
-    filterText: filterText(),
-  });
+  renderNotices(noticeInfo());
   renderFilterOptions(collectLocations(state.items), state.filters);
-  renderList(applyFilters(state.items, state.filters), { total: state.items.length });
+  const f = state.filters;
+  renderList(applyFilters(state.items, f), { total: state.items.length }, {
+    grouped: f.sort === 'mhd' && !f.search && f.quick === 'all',
+  });
   const inStock = state.items.filter((x) => x.quantity > 0).length;
   $('#headerSub').textContent = `${todayLabel()} · ${inStock} ${inStock === 1 ? 'Sache' : 'Sachen'} im Keller`;
   $('#shoppingCount').textContent = shop.length ? `${shop.length} Sachen` : 'alles da';
@@ -107,7 +122,8 @@ function renderAll() {
 }
 
 function todayLabel() {
-  return new Intl.DateTimeFormat('de-DE', { weekday: 'long', day: 'numeric', month: 'long' }).format(new Date());
+  const d = new Date();
+  return `${new Intl.DateTimeFormat('de-DE', { weekday: 'long' }).format(d)}, ${d.getDate()}.${d.getMonth() + 1}.`;
 }
 
 function saveFilters() {
@@ -150,20 +166,14 @@ async function apply(targets, sources, fast) {
   autobackup.mirror(state.items);
 
   if (fast && puts.length === 1 && updateListItem(puts[0])) {
-    const s = stats(state.items);
-    renderNotices({
-      expiring: s.expiring,
-      restock: shoppingList(state.items).length,
-      samples: state.items.some((x) => x.sample),
-      filterText: filterText(),
-    });
+    renderNotices(noticeInfo());
   } else {
     renderAll();
   }
 }
 
 async function saveItem(item, before) {
-  if (item.barcode) rememberProduct(item.barcode, item);
+  if (item.barcode) rememberProduct(item.barcode, item, PLACEHOLDER_NAME);
   await commit([{ before, after: item }], before ? `„${item.name}“ gespeichert.` : `„${item.name}“ ist jetzt in der Liste.`);
   reminders.runCheck();
 }
@@ -193,7 +203,8 @@ function wireEvents() {
     const btn = e.target.closest('[data-action]');
     if (!btn) return;
     const id = btn.closest('.item').dataset.id;
-    if (btn.dataset.action === 'inc') changeQuantity(id, 1);
+    if (btn.dataset.action === 'speak') speakItem(id, btn);
+    else if (btn.dataset.action === 'inc') changeQuantity(id, 1);
     else if (btn.dataset.action === 'dec') changeQuantity(id, -1);
     else if (btn.dataset.action === 'edit') {
       openItemForm({ item: state.items.find((x) => x.id === id), locations: collectLocations(state.items) });
@@ -207,6 +218,7 @@ function wireEvents() {
     if (action === 'show-expiring') { state.filters.quick = 'expiring'; renderAll(); window.scrollTo({ top: 0 }); }
     if (action === 'open-shopping') openShopping();
     if (action === 'remove-samples') removeSamples();
+    if (action === 'sync-pending') syncPending({ manual: true });
   });
 
   // Suche
@@ -303,7 +315,14 @@ function wireEvents() {
   $('#btnSample').addEventListener('click', addSampleData);
   $('#btnClearAll').addEventListener('click', clearAll);
 
-  window.addEventListener('online', updateNetStatus);
+  window.addEventListener('online', () => { updateNetStatus(); syncPending(); renderAll(); });
+  $('#btnSpeakSoon').addEventListener('click', speakSoon);
+  $('#swatches').addEventListener('change', (e) => {
+    if (e.target.name === 'accent' && e.target.value !== 'custom') { theme.applyAccent(e.target.value); renderSwatches(); }
+  });
+  $('#swatches').addEventListener('input', (e) => {
+    if (e.target.type === 'color') { theme.applyAccent(e.target.value); markSwatch(); }
+  });
   window.addEventListener('offline', updateNetStatus);
 }
 
@@ -372,8 +391,11 @@ async function handleCode(code) {
 
   if (navigator.onLine) toast('Einen Moment, die Packung wird gesucht …', { timeout: 2000 });
   const res = await lookupBarcode(barcode);
+  const offline = !res.found && (res.source === 'offline' || res.source === 'error');
   openItemForm({
-    prefill: res.product ? { ...res.product, barcode, quantity: 1 } : { barcode },
+    prefill: res.product
+      ? { ...res.product, barcode, quantity: 1 }
+      : { barcode, ...(offline ? { name: PLACEHOLDER_NAME, needsLookup: true } : {}) },
     hint: hintFor(res),
     title: res.product ? 'Gefunden' : 'Neu hinzufügen',
     locations: collectLocations(state.items),
@@ -385,7 +407,9 @@ function hintFor(res) {
     const img = res.product.imageUrl ? `<img src="${escapeHtml(res.product.imageUrl)}" alt="" loading="lazy">` : '';
     return `${img}<span>Bitte nur noch Anzahl und Datum prüfen, dann auf <strong>Fertig</strong> tippen.</span>`;
   }
-  if (res.source === 'offline') return '<span>Ohne Internet kann die Packung nicht erkannt werden. Bitte schreiben Sie selbst, was es ist.</span>';
+  if (res.source === 'offline' || res.source === 'error') {
+    return '<span>Gerade kein Internet. Tippen Sie einfach auf <strong>Fertig</strong>: Die App merkt sich den Strichcode und trägt den Namen nach, sobald wieder Internet da ist.</span>';
+  }
   return '<span>Diese Packung ist unbekannt. Bitte schreiben Sie selbst, was es ist.</span>';
 }
 
@@ -413,6 +437,108 @@ function showExistsDialog(existing, barcode) {
     });
   };
   openDialog(dlg);
+}
+
+// --- Offline gescannte Codes später erkennen ----------------------------------------------
+
+let syncing = false;
+
+/** Sucht für Packungen, die ohne Internet gescannt wurden, die Produktdaten nach. */
+async function syncPending({ manual = false } = {}) {
+  if (syncing || !navigator.onLine) {
+    if (manual) toast('Gerade ist kein Internet da. Es wird später automatisch versucht.');
+    return;
+  }
+  const pending = state.items.filter((x) => x.needsLookup && x.barcode);
+  if (!pending.length) return;
+  syncing = true;
+  const recognized = [];
+  try {
+    for (const it of pending) {
+      const res = await lookupBarcode(it.barcode, { skipCache: true });
+      if (res.source === 'offline' || res.source === 'error') break; // Netz weg: später nochmal
+      const current = state.items.find((x) => x.id === it.id);
+      if (!current) continue;
+      const p = res.product || {};
+      const usePlaceholder = current.name === PLACEHOLDER_NAME;
+      const updated = createItem({
+        ...current,
+        name: usePlaceholder && p.name ? p.name : current.name,
+        brand: current.brand || p.brand || '',
+        category: current.category === 'Sonstiges' && p.category ? p.category : current.category,
+        needsLookup: false,
+      });
+      await db.putItem(updated);
+      state.items[state.items.indexOf(current)] = updated;
+      if (res.found && usePlaceholder) recognized.push(updated.name);
+      if (res.found) rememberProduct(updated.barcode, updated, PLACEHOLDER_NAME);
+    }
+  } finally {
+    syncing = false;
+  }
+  autobackup.mirror(state.items);
+  renderAll();
+  if (recognized.length) {
+    toast(recognized.length === 1
+      ? `Erkannt: ${recognized[0]}.`
+      : `${recognized.length} Packungen erkannt: ${recognized.join(', ')}.`, { timeout: 8000 });
+  } else if (manual) {
+    toast('Diese Packungen sind leider unbekannt. Tippen Sie auf „Ändern“, um den Namen einzutragen.', { timeout: 8000 });
+  }
+}
+
+// --- Vorlesen ---------------------------------------------------------------------------------
+
+function speakItem(id, btn) {
+  const it = state.items.find((x) => x.id === id);
+  if (!it) return;
+  if (!speech.isSupported()) { toast('Vorlesen ist auf diesem Gerät nicht möglich.'); return; }
+  const wasSpeaking = btn.classList.contains('speaking');
+  speech.stop();
+  document.querySelectorAll('.tool-btn.speaking').forEach((b) => { b.classList.remove('speaking'); b.textContent = 'Vorlesen'; });
+  if (wasSpeaking) return;
+  btn.classList.add('speaking');
+  btn.textContent = 'Stopp';
+  speech.speak(speech.itemSentence(it), () => {
+    btn.classList.remove('speaking');
+    btn.textContent = 'Vorlesen';
+  });
+}
+
+function speakSoon() {
+  if (!speech.isSupported()) { toast('Vorlesen ist auf diesem Gerät nicht möglich.'); return; }
+  const soon = applyFilters(state.items, { ...state.filters, search: '', location: '', category: '', quick: 'expiring', sort: 'mhd' });
+  const text = soon.length
+    ? `${soon.length} ${soon.length === 1 ? 'Sache läuft' : 'Sachen laufen'} bald ab. ` + soon.map((x) => speech.itemSentence(x)).join(' ')
+    : 'Im Moment läuft nichts bald ab.';
+  closeDialog($('#menuDialog'));
+  speech.speak(text);
+  toast('Wird vorgelesen …', { action: 'Stopp', onAction: () => speech.stop(), timeout: 15000 });
+}
+
+// --- Farbe ------------------------------------------------------------------------------------
+
+function renderSwatches() {
+  const current = theme.currentAccent().toLowerCase();
+  const isPreset = theme.PRESETS.some((p) => p.seed === current);
+  $('#swatches').innerHTML = theme.PRESETS.map((p) => `
+    <label class="swatch">
+      <input type="radio" name="accent" value="${p.seed}" ${p.seed === current ? 'checked' : ''}>
+      <span class="dot" style="background:${theme.presetSwatch(p.seed)}"></span>
+      <span class="name">${escapeHtml(p.name)}</span>
+    </label>`).join('') + `
+    <label class="swatch swatch-custom">
+      <input type="radio" name="accent" value="custom" ${isPreset ? '' : 'checked'} tabindex="-1">
+      <input type="color" value="${isPreset ? '#2a7de1' : escapeHtml(current)}" aria-label="Eigene Farbe wählen">
+      <span class="dot" style="${isPreset ? '' : `background:${theme.presetSwatch(current)}`}"></span>
+      <span class="name">Eigene Farbe</span>
+    </label>`;
+}
+
+function markSwatch() {
+  const custom = $('#swatches .swatch-custom');
+  custom.querySelector('input[type=radio]').checked = true;
+  custom.querySelector('.dot').style.background = theme.presetSwatch(theme.currentAccent());
 }
 
 // --- Einkaufsliste -----------------------------------------------------------------------

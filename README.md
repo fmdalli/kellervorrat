@@ -24,6 +24,8 @@ kellervorrat/
 │   ├── openfoodfacts.js    Produktabruf über Open Food Facts + lokaler Barcode-Speicher
 │   ├── backup.js           Export/Import als JSON und CSV (Excel-freundlich, Semikolon)
 │   ├── autobackup.js       Automatische Sicherung (täglich, 14 Tage, Spiegel-Kopie)
+│   ├── theme.js            Farbauswahl: Vorschläge + eigene Farbe, Kontrast wird automatisch gesichert
+│   ├── speech.js           Vorlesen (Sprachausgabe des Handys)
 │   ├── reminders.js        MHD-Erinnerungen: Einstellungen, Berechtigung, Prüfung anstoßen
 │   ├── sample-data.js      Beispieldaten für den ersten Start
 │   └── utils.js            Hilfsfunktionen (Datum, Zahlen, Escaping, Download)
@@ -62,6 +64,11 @@ Kamera und Offline-Modus brauchen **HTTPS** (Ausnahme: `localhost`). Am einfachs
 - Hinzufügen: scannen, Anzahl prüfen, Datum mit drei großen Auswahlfeldern (Tag optional), **Fertig**. Alles Weitere ist eingeklappt.
 - Automatische Sicherung: jeden Tag ein Stand (14 Tage) zum Zurückholen, eine zweite Kopie für den Notfall,
   und der Browser wird gebeten, die Daten dauerhaft zu behalten. Gegen Verlust des Handys: „Sicherung verschicken“.
+
+- **Farbe** (Mehr → Darstellung): 7 Vorschläge oder eigene Farbe; Helligkeit wird so angepasst, dass Schrift immer mind. 5:1 (hell) bzw. 7:1 (dunkel) Kontrast hat.
+- **Vorlesen** an jeder Karte und „Vorlesen, was bald abläuft“ im Menü.
+- **Ohne Internet scannen:** Strichcode wird gemerkt („Gescannte Packung“), Name wird automatisch nachgetragen, sobald wieder Internet da ist.
+- **Produkt-Gedächtnis:** Einmal gespeicherte Produkte (Name, Art, Einheit, Ort) werden beim nächsten Scan sofort ohne Internet ausgefüllt.
 
 ## Funktionen im Überblick
 

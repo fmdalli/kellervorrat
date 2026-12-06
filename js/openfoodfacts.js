@@ -14,12 +14,12 @@ const CACHE_KEY = 'productCache';
  * Liefert { found, source: 'cache'|'online'|'offline'|'error', product? }.
  * product: { name, brand, category, unit, quantity, imageUrl }
  */
-export async function lookupBarcode(barcode) {
+export async function lookupBarcode(barcode, { skipCache = false } = {}) {
   const code = String(barcode).replace(/\D/g, '');
   if (!code) return { found: false, source: 'error' };
 
   const cache = (await db.getMeta(CACHE_KEY, {})) || {};
-  if (cache[code]) return { found: true, source: 'cache', product: cache[code] };
+  if (!skipCache && cache[code]) return { found: true, source: 'cache', product: cache[code] };
 
   if (!navigator.onLine) return { found: false, source: 'offline' };
 
@@ -35,7 +35,7 @@ export async function lookupBarcode(barcode) {
     if (data.status !== 1 || !data.product) return { found: false, source: 'online' };
 
     const product = mapProduct(data.product);
-    cache[code] = product;
+    cache[code] = { ...product, ...(cache[code] || {}) }; // eigene Angaben haben Vorrang
     await db.setMeta(CACHE_KEY, cache);
     return { found: true, source: 'online', product };
   } catch (err) {
@@ -46,12 +46,20 @@ export async function lookupBarcode(barcode) {
   }
 }
 
-/** Merkt sich manuell eingegebene Produktdaten zu einem Barcode. */
-export async function rememberProduct(barcode, item) {
+/**
+ * Produkt-Gedächtnis: merkt sich zu jedem Strichcode, was gespeichert wurde
+ * (Name, Marke, Art, Einheit, Ort, Mindestmenge). Beim nächsten Scan wird
+ * damit sofort ausgefüllt, auch ohne Internet.
+ */
+export async function rememberProduct(barcode, item, placeholder = '') {
   const code = String(barcode || '').replace(/\D/g, '');
-  if (!code || !item.name) return;
+  if (!code || !item.name || item.name === placeholder) return;
   const cache = (await db.getMeta(CACHE_KEY, {})) || {};
-  cache[code] = { ...(cache[code] || {}), name: item.name, brand: item.brand, category: item.category, unit: item.unit };
+  cache[code] = {
+    ...(cache[code] || {}),
+    name: item.name, brand: item.brand, category: item.category, unit: item.unit,
+    location: item.location, area: item.area, minStock: item.minStock,
+  };
   await db.setMeta(CACHE_KEY, cache);
 }
 

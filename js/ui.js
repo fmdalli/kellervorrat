@@ -27,6 +27,12 @@ export function renderNotices(info) {
     const n = info.restock;
     parts.push(notice('restock', `${n} ${n === 1 ? 'Sache' : 'Sachen'} nachkaufen.`, 'Einkaufsliste', 'open-shopping'));
   }
+  if (info.pending) {
+    const n = info.pending;
+    parts.push(info.online
+      ? notice('filter', `${n} gescannte ${n === 1 ? 'Packung wartet' : 'Packungen warten'} auf Erkennung.`, 'Jetzt erkennen', 'sync-pending')
+      : notice('sample', `${n} gescannte ${n === 1 ? 'Packung wird' : 'Packungen werden'} erkannt, sobald wieder Internet da ist.`));
+  }
   if (info.samples) {
     parts.push(notice('sample', 'Noch sind Beispiel-Sachen in der Liste.', 'Löschen', 'remove-samples'));
   }
@@ -36,7 +42,7 @@ export function renderNotices(info) {
 function notice(kind, text, button, action) {
   return `<div class="notice notice-${kind}">
     <p>${escapeHtml(text)}</p>
-    <button class="btn" data-notice="${action}">${escapeHtml(button)}</button>
+    ${button ? `<button class="btn" data-notice="${action}">${escapeHtml(button)}</button>` : ''}
   </div>`;
 }
 
@@ -77,8 +83,27 @@ export function renderFilterOptions(locations, filters) {
 
 // --- Liste -----------------------------------------------------------------------------
 
-export function renderList(items, emptyInfo) {
-  $('#itemList').innerHTML = items.map(itemHtml).join('');
+export const PLACEHOLDER_NAME = 'Gescannte Packung';
+
+/**
+ * grouped: Liste in „Zuerst aufbrauchen“, „Im Vorrat“ und „Aufgebraucht“ teilen
+ * (nur bei Sortierung nach Ablaufdatum, ohne Suche).
+ */
+export function renderList(items, emptyInfo, { grouped = false } = {}) {
+  let html;
+  if (grouped && items.length) {
+    const soon = items.filter((x) => x.quantity > 0 && ['red', 'yellow'].includes(expiryStatus(x).level));
+    const rest = items.filter((x) => x.quantity > 0 && !soon.includes(x));
+    const empty = items.filter((x) => x.quantity <= 0);
+    html = [
+      group('Zuerst aufbrauchen', soon),
+      group('Im Vorrat', rest),
+      group('Aufgebraucht', empty),
+    ].join('');
+  } else {
+    html = items.map(itemHtml).join('');
+  }
+  $('#itemList').innerHTML = html;
   $('#emptyState').hidden = items.length > 0;
   if (!items.length) {
     $('#emptyTitle').textContent = emptyInfo.total ? 'Nichts gefunden' : 'Die Liste ist noch leer';
@@ -87,6 +112,12 @@ export function renderList(items, emptyInfo) {
       : 'Tippen Sie unten auf „Scannen“, um die erste Sache hinzuzufügen.';
     $('#btnResetFilters').hidden = !emptyInfo.total;
   }
+}
+
+function group(title, list) {
+  if (!list.length) return '';
+  return `<li class="group-head" role="presentation"><h2>${escapeHtml(title)}</h2><span>${list.length}</span></li>`
+    + list.map(itemHtml).join('');
 }
 
 function itemHtml(it) {
@@ -103,9 +134,13 @@ function itemHtml(it) {
       <span class="status status-${exp.level}">${escapeHtml(exp.word)}</span>
       ${dateLine ? `<span class="item-line">${escapeHtml(dateLine)}</span>` : ''}
       <span class="item-line muted">${escapeHtml(locationLabel(it))}</span>
+      ${it.needsLookup ? '<span class="item-line pending">Wird erkannt, sobald wieder Internet da ist.</span>' : ''}
       ${restock ? '<span class="status status-restock">Nachkaufen</span>' : ''}
-      <span class="edit-hint">Ändern</span>
     </button>
+    <div class="item-tools">
+      <button class="tool-btn" data-action="speak">Vorlesen</button>
+      <button class="tool-btn" data-action="edit">Ändern</button>
+    </div>
     <div class="qty" role="group" aria-label="Menge von ${escapeHtml(it.name)}">
       <button class="qty-btn" data-action="dec" ${empty ? 'disabled' : ''}>Eins weg</button>
       <span class="qty-value" aria-live="polite">
