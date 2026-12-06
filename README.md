@@ -23,6 +23,7 @@ kellervorrat/
 │   ├── scanner.js          Kamera-Scanner (html5-qrcode, nutzt BarcodeDetector wenn vorhanden)
 │   ├── openfoodfacts.js    Produktabruf über Open Food Facts + lokaler Barcode-Speicher
 │   ├── backup.js           Export/Import als JSON und CSV (Excel-freundlich, Semikolon)
+│   ├── autobackup.js       Automatische Sicherung (täglich, 14 Tage, Spiegel-Kopie)
 │   ├── reminders.js        MHD-Erinnerungen: Einstellungen, Berechtigung, Prüfung anstoßen
 │   ├── sample-data.js      Beispieldaten für den ersten Start
 │   └── utils.js            Hilfsfunktionen (Datum, Zahlen, Escaping, Download)
@@ -50,6 +51,17 @@ Kamera und Offline-Modus brauchen **HTTPS** (Ausnahme: `localhost`). Am einfachs
 2. Die HTTPS-Adresse in Chrome auf dem Android-Handy öffnen.
 3. Menü ⋮ → **„Zum Startbildschirm hinzufügen" / „App installieren"**.
 4. Einmal online öffnen, danach läuft alles auch im Keller ohne Netz.
+
+## Bedienung (für ältere Nutzerinnen und Nutzer optimiert)
+
+- Große Schrift und große Knöpfe sind Standard (im Menü „Mehr“ auf „Normal“ umstellbar), kräftige Kontraste.
+- Startseite zeigt nur Hinweise, Suche, Liste und unten zwei große Knöpfe: **Scannen** und **Ohne Code**.
+- Filter, Einkaufsliste, Erinnerungen, Darstellung und Sicherung liegen im Menü **Mehr**.
+- Wörter statt Symbole: „Eins dazu“, „Eins weg“, „Ändern“; der Haltbarkeits-Status steht als Wort neben der Farbe.
+- Nach jeder Änderung erscheint unten ein großer Knopf **Rückgängig** (10 Sekunden).
+- Hinzufügen: scannen, Anzahl prüfen, Datum mit drei großen Auswahlfeldern (Tag optional), **Fertig**. Alles Weitere ist eingeklappt.
+- Automatische Sicherung: jeden Tag ein Stand (14 Tage) zum Zurückholen, eine zweite Kopie für den Notfall,
+  und der Browser wird gebeten, die Daten dauerhaft zu behalten. Gegen Verlust des Handys: „Sicherung verschicken“.
 
 ## Funktionen im Überblick
 

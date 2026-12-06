@@ -1,26 +1,46 @@
-// Darstellung: Liste, Dashboard, Filter, Einkaufsliste, Toasts, Bestätigungen.
+// Darstellung: Hinweise, Liste, Filter, Einkaufsliste, Meldungen, Bestätigungen.
 // Reine Render-Funktionen, die Ereignisse verdrahtet app.js.
 
 import { escapeHtml, formatDate, formatNumber } from './utils.js';
 import {
-  CATEGORIES, SORTS, expiryStatus, locationKey, locationLabel, needsRestock,
+  CATEGORIES, SORTS, expiryStatus, locationKey, locationLabel, needsRestock, unitLabel,
 } from './items.js';
 
 export const $ = (sel, root = document) => root.querySelector(sel);
 
-// --- Dashboard ---------------------------------------------------------------------
+// --- Hinweise oben (nur wenn etwas zu tun ist) ---------------------------------------
 
-export function renderStats(s, quick) {
-  $('#statTotal').textContent = s.total;
-  $('#statExpiring').textContent = s.expiring;
-  $('#statRestock').textContent = s.restock;
-  document.querySelectorAll('.stat').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.quick === quick)));
-  const badge = $('#shoppingBadge');
-  badge.textContent = s.restockGroups;
-  badge.hidden = !s.restockGroups;
+/**
+ * info: { expiring, restock, samples, filterText }
+ * Jeder Hinweis hat einen klaren Knopf mit Wort, keine Symbole.
+ */
+export function renderNotices(info) {
+  const parts = [];
+  if (info.filterText) {
+    parts.push(notice('filter', `Es wird nur ein Teil gezeigt: ${info.filterText}.`, 'Alles zeigen', 'show-all'));
+  }
+  if (info.expiring && !info.filterText) {
+    const n = info.expiring;
+    parts.push(notice('warn', `${n} ${n === 1 ? 'Sache läuft' : 'Sachen laufen'} bald ab.`, 'Zeigen', 'show-expiring'));
+  }
+  if (info.restock) {
+    const n = info.restock;
+    parts.push(notice('restock', `${n} ${n === 1 ? 'Sache' : 'Sachen'} nachkaufen.`, 'Einkaufsliste', 'open-shopping'));
+  }
+  if (info.samples) {
+    parts.push(notice('sample', 'Noch sind Beispiel-Sachen in der Liste.', 'Löschen', 'remove-samples'));
+  }
+  $('#notices').innerHTML = parts.join('');
 }
 
-// --- Filter-Auswahl ---------------------------------------------------------------------
+function notice(kind, text, button, action) {
+  return `<div class="notice notice-${kind}">
+    <p>${escapeHtml(text)}</p>
+    <button class="btn" data-notice="${action}">${escapeHtml(button)}</button>
+  </div>`;
+}
+
+// --- Filter-Auswahl im Mehr-Menü ---------------------------------------------------------
 
 export function renderFilterOptions(locations, filters) {
   const locSel = $('#filterLocation');
@@ -29,11 +49,11 @@ export function renderFilterOptions(locations, filters) {
     if (!byLoc.has(l.location)) byLoc.set(l.location, []);
     if (l.area) byLoc.get(l.location).push(l);
   }
-  let html = '<option value="">Alle Lagerorte</option>';
+  let html = '<option value="">Alle Orte</option>';
   for (const [loc, areas] of byLoc) {
-    html += `<option value="${escapeHtml(loc)}\u241F">${escapeHtml(loc)} (alle)</option>`;
+    html += `<option value="${escapeHtml(loc)}␟">${escapeHtml(loc)} (alles)</option>`;
     for (const a of areas) {
-      html += `<option value="${escapeHtml(locationKey(a))}">  ${escapeHtml(locationLabel(a))}</option>`;
+      html += `<option value="${escapeHtml(locationKey(a))}">${escapeHtml(locationLabel(a))}</option>`;
     }
   }
   locSel.innerHTML = html;
@@ -48,51 +68,56 @@ export function renderFilterOptions(locations, filters) {
 
   const sortSel = $('#sortBy');
   if (!sortSel.options.length) {
-    sortSel.innerHTML = Object.entries(SORTS).map(([k, v]) => `<option value="${k}">Sortierung: ${escapeHtml(v.label)}</option>`).join('');
+    sortSel.innerHTML = Object.entries(SORTS).map(([k, v]) => `<option value="${k}">${escapeHtml(v.label)}</option>`).join('');
   }
   sortSel.value = filters.sort;
+
+  document.querySelectorAll('input[name="quick"]').forEach((r) => { r.checked = r.value === filters.quick; });
 }
 
-// --- Liste ---------------------------------------------------------------------------
+// --- Liste -----------------------------------------------------------------------------
 
-const CATEGORY_ICONS = {
-  Getränke: '🥤', Konserven: '🥫', Trockenwaren: '🌾', Tiefkühl: '❄️', Sonstiges: '📦',
-};
-
-export function renderList(items, totalCount) {
-  const list = $('#itemList');
-  list.innerHTML = items.map(itemHtml).join('');
+export function renderList(items, emptyInfo) {
+  $('#itemList').innerHTML = items.map(itemHtml).join('');
   $('#emptyState').hidden = items.length > 0;
-  $('#resultInfo').textContent = items.length === totalCount
-    ? `${totalCount} ${totalCount === 1 ? 'Eintrag' : 'Einträge'}`
-    : `${items.length} von ${totalCount} Einträgen`;
+  if (!items.length) {
+    $('#emptyTitle').textContent = emptyInfo.total ? 'Nichts gefunden' : 'Die Liste ist noch leer';
+    $('#emptyText').textContent = emptyInfo.total
+      ? 'Mit der aktuellen Suche wird nichts gefunden.'
+      : 'Tippen Sie unten auf „Scannen“, um die erste Sache hinzuzufügen.';
+    $('#btnResetFilters').hidden = !emptyInfo.total;
+  }
 }
 
 function itemHtml(it) {
   const exp = expiryStatus(it);
   const restock = needsRestock(it);
   const empty = it.quantity <= 0;
-  const mhdText = it.mhd ? `MHD ${formatDate(it.mhd)} · ${exp.label}` : 'Kein MHD';
+  const dateLine = it.mhd
+    ? `Haltbar bis ${formatDate(it.mhd)}${exp.detail ? ` (${exp.detail})` : ''}`
+    : '';
   return `
   <li class="item exp-${exp.level}${empty ? ' is-empty' : ''}" data-id="${escapeHtml(it.id)}">
-    <button class="item-main" data-action="edit" aria-label="${escapeHtml(it.name)} bearbeiten">
-      <span class="item-icon" aria-hidden="true">${CATEGORY_ICONS[it.category] || '📦'}</span>
-      <span class="item-text">
-        <span class="item-name">${escapeHtml(it.name)}${it.brand ? ` <span class="item-brand">${escapeHtml(it.brand)}</span>` : ''}</span>
-        <span class="item-meta">${escapeHtml(locationLabel(it))}</span>
-        <span class="item-mhd"><span class="dot" aria-hidden="true"></span>${escapeHtml(mhdText)}</span>
-        ${restock ? `<span class="tag tag-restock">Unter Mindestbestand (${formatNumber(it.minStock)})</span>` : ''}
-      </span>
+    <button class="item-main" data-action="edit">
+      <span class="item-name">${escapeHtml(it.name)}</span>
+      <span class="status status-${exp.level}">${escapeHtml(exp.word)}</span>
+      ${dateLine ? `<span class="item-line">${escapeHtml(dateLine)}</span>` : ''}
+      <span class="item-line muted">${escapeHtml(locationLabel(it))}</span>
+      ${restock ? '<span class="status status-restock">Nachkaufen</span>' : ''}
+      <span class="edit-hint">Ändern</span>
     </button>
-    <div class="qty" role="group" aria-label="Menge ${escapeHtml(it.name)}">
-      <button class="qty-btn" data-action="dec" aria-label="Eins entnehmen" ${empty ? 'disabled' : ''}>−</button>
-      <span class="qty-value"><strong>${formatNumber(it.quantity)}</strong><small>${escapeHtml(it.unit)}</small></span>
-      <button class="qty-btn" data-action="inc" aria-label="Eins hinzufügen">+</button>
+    <div class="qty" role="group" aria-label="Menge von ${escapeHtml(it.name)}">
+      <button class="qty-btn" data-action="dec" ${empty ? 'disabled' : ''}>Eins weg</button>
+      <span class="qty-value" aria-live="polite">
+        <strong>${empty ? 'Leer' : formatNumber(it.quantity)}</strong>
+        ${empty ? '' : `<small>${escapeHtml(unitLabel(it.quantity, it.unit))}</small>`}
+      </span>
+      <button class="qty-btn" data-action="inc">Eins dazu</button>
     </div>
   </li>`;
 }
 
-/** Aktualisiert nur einen Listeneintrag (schnell bei +1/−1, Fokus bleibt erhalten). */
+/** Aktualisiert nur einen Listeneintrag (bei Eins dazu/weg, Fokus bleibt erhalten). */
 export function updateListItem(item) {
   const li = document.querySelector(`.item[data-id="${CSS.escape(item.id)}"]`);
   if (!li) return false;
@@ -108,55 +133,68 @@ export function updateListItem(item) {
   return true;
 }
 
-// --- Einkaufsliste -----------------------------------------------------------------
+// --- Einkaufsliste -------------------------------------------------------------------
 
 export function renderShopping(groups) {
   const ul = $('#shoppingList');
+  $('#btnShareList').hidden = !groups.length;
   if (!groups.length) {
-    ul.innerHTML = '<li class="shopping-empty">Alles da. Kein Artikel liegt unter dem Mindestbestand. 🎉</li>';
-    $('#btnShareList').hidden = true;
+    ul.innerHTML = '<li class="shopping-empty">Es ist von allem genug da.</li>';
     return;
   }
-  $('#btnShareList').hidden = false;
   ul.innerHTML = groups.map((g) => `
     <li class="shopping-item" data-key="${escapeHtml(g.key)}">
       <span class="shopping-text">
         <strong>${escapeHtml(g.name)}</strong>
-        <small>${escapeHtml(g.category)} · Bestand ${formatNumber(g.quantity)} / Ziel ${formatNumber(g.minStock)} ${escapeHtml(g.unit)}</small>
+        <span>${formatNumber(g.missing)} ${escapeHtml(unitLabel(g.missing, g.unit))} kaufen</span>
+        <small>Da: ${formatNumber(g.quantity)}, gewünscht: ${formatNumber(g.minStock)}</small>
       </span>
-      <span class="shopping-missing">${formatNumber(g.missing)} ${escapeHtml(g.unit)}</span>
-      <button class="btn btn-small" data-action="bought" aria-label="${escapeHtml(g.name)} gekauft, Bestand auffüllen">Gekauft</button>
+      <button class="btn btn-primary" data-action="bought">Gekauft</button>
     </li>`).join('');
 }
 
 export function shoppingText(groups) {
-  return 'Einkaufsliste Kellervorrat\n' + groups.map((g) => `- ${g.name}: ${formatNumber(g.missing)} ${g.unit}`).join('\n');
+  return 'Einkaufsliste Keller\n' + groups.map((g) => `- ${g.name}: ${formatNumber(g.missing)} ${unitLabel(g.missing, g.unit)}`).join('\n');
 }
 
-// --- Toasts & Dialoge ------------------------------------------------------------------
+// --- Meldungen unten (immer mit „Rückgängig“, wenn möglich) ---------------------------------
 
-export function toast(message, { action, onAction, timeout = 4000 } = {}) {
+let currentToast = null;
+
+/**
+ * Zeigt eine Meldung. Immer nur eine gleichzeitig, damit nichts überlappt.
+ * Mit onUndo erscheint ein großer Knopf „Rückgängig“.
+ */
+export function toast(message, { onUndo, action, onAction, timeout } = {}) {
+  currentToast?.remove(true);
   const host = $('#toastHost');
   const el = document.createElement('div');
   el.className = 'toast';
+  el.setAttribute('role', 'status');
   el.innerHTML = `<span>${escapeHtml(message)}</span>`;
-  if (action) {
+  const label = onUndo ? 'Rückgängig' : action;
+  const handler = onUndo || onAction;
+  if (label) {
     const btn = document.createElement('button');
-    btn.textContent = action;
-    btn.addEventListener('click', () => { onAction?.(); remove(); });
+    btn.textContent = label;
+    btn.addEventListener('click', () => { remove(); handler(); });
     el.appendChild(btn);
   }
   host.appendChild(el);
   requestAnimationFrame(() => el.classList.add('show'));
-  const t = setTimeout(remove, timeout);
-  function remove() {
+  const t = setTimeout(remove, timeout || (label ? 10000 : 4000));
+  const me = { remove };
+  currentToast = me;
+  function remove(instant) {
     clearTimeout(t);
+    if (currentToast === me) currentToast = null;
+    if (instant) { el.remove(); return; }
     el.classList.remove('show');
     setTimeout(() => el.remove(), 250);
   }
 }
 
-/** Promise-basierte Bestätigung über <dialog>. extraHtml z. B. für Optionen. */
+/** Promise-basierte Bestätigung über <dialog>. extraHtml z. B. für Auswahlknöpfe. */
 export function confirmDialog({ title = 'Sicher?', text = '', okLabel = 'OK', danger = false, extraHtml = '' }) {
   const dlg = $('#confirmDialog');
   $('#confirmTitle').textContent = title;
@@ -164,7 +202,7 @@ export function confirmDialog({ title = 'Sicher?', text = '', okLabel = 'OK', da
   $('#confirmExtra').innerHTML = extraHtml;
   const ok = $('#confirmOk');
   ok.textContent = okLabel;
-  ok.classList.toggle('btn-danger', danger);
+  ok.classList.toggle('btn-danger-solid', danger);
   ok.classList.toggle('btn-primary', !danger);
   return new Promise((resolve) => {
     dlg.addEventListener('close', () => {
@@ -184,16 +222,11 @@ export function closeDialog(dlg) {
   if (dlg.open) dlg.close();
 }
 
-/** Schließen per [data-close] und per Klick auf den Hintergrund. */
+/** Schließen per [data-close]. Kein Schließen per Tipp daneben, damit nichts aus Versehen verloren geht. */
 export function wireDialogClosers() {
   document.querySelectorAll('dialog').forEach((dlg) => {
     dlg.addEventListener('click', (e) => {
-      if (e.target.closest('[data-close]')) { dlg.close(); return; }
-      if (e.target === dlg) {
-        const r = dlg.getBoundingClientRect();
-        const inside = e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom;
-        if (!inside) dlg.close();
-      }
+      if (e.target.closest('[data-close]')) dlg.close();
     });
   });
 }

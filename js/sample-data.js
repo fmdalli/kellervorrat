@@ -16,5 +16,5 @@ export function buildSampleItems() {
     { name: 'Tiefkühl-Erbsen', category: 'Tiefkühl', quantity: 2, unit: 'Packung', mhd: addDays(5), location: 'Keller', area: 'Gefriertruhe', minStock: 1 },
     { name: 'Spinat (TK)', category: 'Tiefkühl', quantity: 0, unit: 'Packung', mhd: '', location: 'Keller', area: 'Gefriertruhe', minStock: 2 },
     { name: 'Teelichter', category: 'Sonstiges', quantity: 30, unit: 'Stück', mhd: '', location: 'Keller', area: 'Regal 1' },
-  ].map((d) => createItem(d));
+  ].map((d) => createItem({ ...d, sample: true }));
 }

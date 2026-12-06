@@ -4,6 +4,12 @@ import { uid, daysUntil, normalize, parseNumber } from './utils.js';
 
 export const CATEGORIES = ['Getränke', 'Konserven', 'Trockenwaren', 'Tiefkühl', 'Sonstiges'];
 export const UNITS = ['Stück', 'Packung', 'Flasche', 'Dose', 'Glas', 'Liter', 'kg'];
+const PLURAL = { Packung: 'Packungen', Flasche: 'Flaschen', Dose: 'Dosen', Glas: 'Gläser' };
+
+/** "1 Packung", "3 Packungen" */
+export function unitLabel(quantity, unit) {
+  return quantity === 1 ? unit : (PLURAL[unit] || unit);
+}
 export const DEFAULT_LOCATIONS = [
   { location: 'Keller', area: 'Regal 1' },
   { location: 'Keller', area: 'Regal 2' },
@@ -33,6 +39,7 @@ export function createItem(data = {}) {
     area: String(data.area || '').trim(),
     minStock,
     notes: String(data.notes || '').trim(),
+    sample: !!data.sample,
     createdAt: data.createdAt || now,
     updatedAt: now,
   };
@@ -44,15 +51,17 @@ export function createItem(data = {}) {
  */
 export function expiryStatus(item) {
   const days = daysUntil(item.mhd);
-  if (days === null) return { level: 'none', days: null, label: 'Kein MHD' };
+  if (days === null) return { level: 'none', days: null, word: 'Ohne Datum', detail: '' };
   if (days < 0) {
-    const n = Math.abs(days);
-    return { level: 'red', days, label: `Abgelaufen seit ${n} ${n === 1 ? 'Tag' : 'Tagen'}` };
+    const n = -days;
+    return { level: 'red', days, word: 'Abgelaufen', detail: `seit ${n} ${n === 1 ? 'Tag' : 'Tagen'}` };
   }
-  if (days === 0) return { level: 'red', days, label: 'Läuft heute ab' };
-  if (days < EXPIRY_RED_DAYS) return { level: 'red', days, label: `Noch ${days} ${days === 1 ? 'Tag' : 'Tage'}` };
-  if (days < EXPIRY_YELLOW_DAYS) return { level: 'yellow', days, label: `Noch ${days} Tage` };
-  return { level: 'green', days, label: days < 365 ? `Noch ${days} Tage` : `Noch ${Math.floor(days / 30)} Monate` };
+  if (days === 0) return { level: 'red', days, word: 'Heute aufbrauchen', detail: 'läuft heute ab' };
+  if (days < EXPIRY_RED_DAYS) {
+    return { level: 'red', days, word: 'Schnell aufbrauchen', detail: days === 1 ? 'noch 1 Tag' : `noch ${days} Tage` };
+  }
+  if (days < EXPIRY_YELLOW_DAYS) return { level: 'yellow', days, word: 'Bald aufbrauchen', detail: `noch ${days} Tage` };
+  return { level: 'green', days, word: 'Noch lange gut', detail: '' };
 }
 
 export function isExpiringSoon(item) {
@@ -87,13 +96,13 @@ function byMhd(a, b) {
 }
 
 export const SORTS = {
-  mhd: { label: 'MHD (FIFO)', fn: byMhd },
-  name: { label: 'Name A–Z', fn: (a, b) => collator.compare(a.name, b.name) },
+  mhd: { label: 'Was zuerst abläuft', fn: byMhd },
+  name: { label: 'Nach Name (A bis Z)', fn: (a, b) => collator.compare(a.name, b.name) },
   location: {
-    label: 'Lagerort',
+    label: 'Nach Ort',
     fn: (a, b) => collator.compare(locationLabel(a), locationLabel(b)) || byMhd(a, b),
   },
-  quantity: { label: 'Menge (wenig zuerst)', fn: (a, b) => a.quantity - b.quantity || byMhd(a, b) },
+  quantity: { label: 'Wenig Vorrat zuerst', fn: (a, b) => a.quantity - b.quantity || byMhd(a, b) },
   updated: { label: 'Zuletzt geändert', fn: (a, b) => (b.updatedAt || '').localeCompare(a.updatedAt || '') },
 };
 

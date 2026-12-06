@@ -3,7 +3,7 @@
 // 2) prüft das MHD und zeigt Erinnerungen (beim Öffnen der App und per Periodic Background Sync)
 // Bei Änderungen am Code VERSION erhöhen, dann lädt die App die neuen Dateien.
 
-const VERSION = 'v2';
+const VERSION = 'v3';
 const CACHE = `kellervorrat-${VERSION}`;
 const ASSETS = [
   './',
@@ -20,6 +20,7 @@ const ASSETS = [
   './js/backup.js',
   './js/sample-data.js',
   './js/reminders.js',
+  './js/autobackup.js',
   './js/utils.js',
   './vendor/html5-qrcode.min.js',
   './icons/icon.svg',
