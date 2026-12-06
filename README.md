@@ -20,7 +20,7 @@ kellervorrat/
 │   ├── items.js            Fachlogik: Kategorien, Einheiten, MHD-Ampel, Sortierung, Filter, Einkaufsliste
 │   ├── ui.js               Rendern von Dashboard, Liste, Einkaufsliste, Toasts, Bestätigungen
 │   ├── form.js             Eingabemaske Anlegen/Bearbeiten
-│   ├── scanner.js          Kamera-Scanner (html5-qrcode, nutzt BarcodeDetector wenn vorhanden)
+│   ├── scanner.js          Kamera-Scanner: Hauptkamera, Autofokus, BarcodeDetector, sonst ZXing, Prüfziffer
 │   ├── openfoodfacts.js    Produktabruf über Open Food Facts + lokaler Barcode-Speicher
 │   ├── backup.js           Export/Import als JSON und CSV (Excel-freundlich, Semikolon)
 │   ├── autobackup.js       Automatische Sicherung (täglich, 14 Tage, Spiegel-Kopie)
@@ -28,7 +28,7 @@ kellervorrat/
 │   ├── sample-data.js      Beispieldaten für den ersten Start
 │   └── utils.js            Hilfsfunktionen (Datum, Zahlen, Escaping, Download)
 ├── vendor/
-│   └── html5-qrcode.min.js Scanner-Bibliothek v2.3.8 (lokal, damit sie offline geht; Apache-2.0)
+│   └── zxing.min.js        ZXing 0.21.3 als Ersatz-Erkennung (lokal, damit sie offline geht; Apache-2.0)
 └── icons/                  App-Icons (SVG + PNG, inkl. maskable)
 ```
 

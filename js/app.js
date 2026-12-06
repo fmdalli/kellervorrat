@@ -7,7 +7,7 @@ import {
 } from './items.js';
 import { buildSampleItems } from './sample-data.js';
 import { lookupBarcode, rememberProduct } from './openfoodfacts.js';
-import { startScanner, stopScanner, toggleTorch } from './scanner.js';
+import { startScanner, stopScanner, toggleTorch, nextCamera } from './scanner.js';
 import { exportCsv, exportJson, importFile } from './backup.js';
 import * as autobackup from './autobackup.js';
 import { initForm, openItemForm, applyScanToForm, isFormOpen } from './form.js';
@@ -98,10 +98,16 @@ function renderAll() {
   });
   renderFilterOptions(collectLocations(state.items), state.filters);
   renderList(applyFilters(state.items, state.filters), { total: state.items.length });
+  const inStock = state.items.filter((x) => x.quantity > 0).length;
+  $('#headerSub').textContent = `${todayLabel()} · ${inStock} ${inStock === 1 ? 'Sache' : 'Sachen'} im Keller`;
   $('#shoppingCount').textContent = shop.length ? `${shop.length} Sachen` : 'alles da';
   if ($('#shoppingDialog').open) renderShopping(shop);
   $('#searchClear').hidden = !state.filters.search;
   saveFilters();
+}
+
+function todayLabel() {
+  return new Intl.DateTimeFormat('de-DE', { weekday: 'long', day: 'numeric', month: 'long' }).format(new Date());
 }
 
 function saveFilters() {
@@ -221,6 +227,10 @@ function wireEvents() {
     const code = $('#manualCode').value.trim();
     if (code) handleCode(code);
   });
+  $('#btnNextCamera').addEventListener('click', async () => {
+    const r = await nextCamera().catch(() => null);
+    if (r) $('#scanEngine').textContent = `Kamera ${r.index} von ${r.total}`;
+  });
   $('#btnScanManual').addEventListener('click', () => {
     closeDialog($('#scanDialog'));
     if (scanContext === 'new') openItemForm({ locations: collectLocations(state.items) });
@@ -315,17 +325,29 @@ async function openScanner(context) {
   scanContext = context;
   $('#manualCode').value = '';
   $('#scanMsg').textContent = 'Kamera wird gestartet …';
+  $('#scanEngine').textContent = '';
   $('#btnTorch').hidden = true;
+  $('#btnNextCamera').hidden = true;
   $('#btnTorch').textContent = 'Licht an';
   $('#btnScanManual').hidden = context === 'form';
+  $('#scanRegion').hidden = false;
+  $('#scanDialog details').open = false;
   openDialog($('#scanDialog'));
   try {
-    await startScanner('scanRegion', handleCode);
-    $('#scanMsg').textContent = 'Halten Sie den Strichcode der Packung vor die Kamera.';
+    const info = await startScanner('scanRegion', handleCode);
+    if (!$('#scanDialog').open) { stopScanner(); return; }
+    $('#scanMsg').textContent = 'Strichcode in den Rahmen halten, etwa eine Handbreit entfernt. Bild antippen stellt scharf.';
+    $('#scanEngine').textContent = `${info.engine}${info.cameras > 1 ? ` · ${info.cameras} Kameras` : ''}`;
     $('#btnTorch').hidden = false;
+    $('#btnNextCamera').hidden = info.cameras < 2;
   } catch (err) {
     console.warn(err);
-    $('#scanMsg').textContent = 'Die Kamera lässt sich nicht starten. Tippen Sie unten auf „Hat keinen Strichcode“.';
+    const denied = err && (err.name === 'NotAllowedError' || err.name === 'SecurityError');
+    $('#scanMsg').textContent = denied
+      ? 'Die Kamera ist nicht erlaubt. Bitte in Chrome oben links auf das Schloss tippen und „Kamera“ erlauben. Oder die Zahlen unten eintippen.'
+      : 'Die Kamera lässt sich nicht starten. Bitte die Zahlen unter dem Strichcode unten eintippen.';
+    $('#scanRegion').hidden = true;
+    $('#scanDialog details').open = true;
   }
 }
 

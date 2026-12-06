@@ -23,8 +23,11 @@
 <body>
   <header class="app-header">
     <div class="brand">
-      <img src="icons/icon.svg" alt="" width="36" height="36">
-      <h1>Kellervorrat</h1>
+      <img src="icons/icon.svg" alt="" width="44" height="44">
+      <div>
+        <h1>Kellervorrat</h1>
+        <p class="header-sub" id="headerSub"></p>
+      </div>
     </div>
     <button class="btn btn-more" id="btnMenu" aria-haspopup="dialog">
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18v2H3zm0 5h18v2H3zm0 5h18v2H3z"/></svg>
@@ -157,7 +160,11 @@
     <div class="sheet-body">
       <p class="scan-msg" id="scanMsg">Kamera wird gestartet …</p>
       <div id="scanRegion" class="scan-region"></div>
-      <button type="button" class="btn btn-big" id="btnTorch" hidden>Licht an</button>
+      <div class="input-row">
+        <button type="button" class="btn btn-grow" id="btnTorch" hidden>Licht an</button>
+        <button type="button" class="btn btn-grow" id="btnNextCamera" hidden>Andere Kamera</button>
+      </div>
+      <p class="scan-engine" id="scanEngine"></p>
       <details class="more-details">
         <summary>Zahlen unter dem Strichcode eintippen</summary>
         <form id="manualCodeForm" class="input-row details-body">
