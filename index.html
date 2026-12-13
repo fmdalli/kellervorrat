@@ -23,39 +23,54 @@
   </script>
 </head>
 <body>
-  <header class="app-header">
-    <div class="brand">
-      <span class="brand-logo" aria-hidden="true">
-        <svg viewBox="0 0 64 64"><path d="M8 26 32 10l24 16v28a3 3 0 0 1-3 3H11a3 3 0 0 1-3-3z" fill="var(--hero-1)"/><rect x="16" y="31" width="32" height="3.5" rx="1.75" fill="#fff"/><rect x="16" y="45" width="32" height="3.5" rx="1.75" fill="#fff"/><rect x="18" y="35" width="6" height="10" rx="1.5" fill="#f6c445"/><rect x="26" y="37" width="5" height="8" rx="1.5" fill="#ff7a6b"/><rect x="33" y="34" width="4" height="11" rx="1.5" fill="#7fc4ff"/><rect x="39" y="38" width="6" height="7" rx="1.5" fill="#f6c445"/></svg>
-      </span>
-      <div>
-        <h1>Kellervorrat</h1>
-        <p class="header-sub" id="headerSub"></p>
-      </div>
+  <header class="hero" id="hero">
+    <div class="hero-top">
+      <p class="hero-date" id="heroDate"></p>
+      <button class="btn btn-more" id="btnMenu" aria-haspopup="dialog">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18v2H3zm0 5h18v2H3zm0 5h18v2H3z"/></svg>
+        Mehr
+      </button>
     </div>
-    <button class="btn btn-more" id="btnMenu" aria-haspopup="dialog">
-      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18v2H3zm0 5h18v2H3zm0 5h18v2H3z"/></svg>
-      Mehr
+    <h1 class="hero-greeting" id="heroGreeting">Guten Tag!</h1>
+    <p class="hero-text" id="heroText" aria-live="polite"></p>
+    <button class="hero-speak" id="btnSpeakBrief">
+      <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z"/><path d="M15.5 9a4 4 0 0 1 0 6"/><path d="M18 6.5a7.5 7.5 0 0 1 0 11"/></svg>
+      <span>Vorlesen</span>
     </button>
   </header>
   <p class="offline-note" id="offlineNote" hidden>Kein Internet. Die Liste funktioniert trotzdem.</p>
 
   <main class="app-main">
-    <!-- Hinweise: nur sichtbar, wenn etwas zu tun ist -->
+    <!-- Der Brief: nur das Wichtigste -->
+    <section class="brief" aria-labelledby="briefTitle">
+      <div id="briefBody">
+        <h2 class="brief-title" id="briefTitle">Als Nächstes aufbrauchen</h2>
+        <ul class="brief-list" id="briefList"></ul>
+        <p class="brief-more" id="briefMore" hidden></p>
+      </div>
+      <button class="btn brief-toggle" id="btnToggleAll" aria-controls="fullView" aria-expanded="false">Ganzen Vorrat zeigen</button>
+    </section>
+
+    <!-- Hinweise (unter dem Brief): nur sichtbar, wenn etwas zu tun ist -->
     <div class="notices" id="notices" aria-live="polite"></div>
 
-    <label class="search">
-      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 4a6 6 0 1 0 3.5 10.9l4.8 4.8 1.4-1.4-4.8-4.8A6 6 0 0 0 10 4zm0 2a4 4 0 1 1 0 8 4 4 0 0 1 0-8z"/></svg>
-      <input type="search" id="search" placeholder="Suchen, z. B. Nudeln" autocomplete="off" enterkeyhint="search" aria-label="In der Liste suchen">
-      <button type="button" class="search-clear" id="searchClear" hidden aria-label="Suche löschen">Löschen</button>
-    </label>
+    <!-- Ganzer Vorrat mit Suche, Mengen und Ändern -->
+    <div class="full-view" id="fullView" hidden>
+      <label class="search">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 4a6 6 0 1 0 3.5 10.9l4.8 4.8 1.4-1.4-4.8-4.8A6 6 0 0 0 10 4zm0 2a4 4 0 1 1 0 8 4 4 0 0 1 0-8z"/></svg>
+        <input type="search" id="search" placeholder="Suchen, z. B. Nudeln" autocomplete="off" enterkeyhint="search" aria-label="In der Liste suchen">
+        <button type="button" class="search-clear" id="searchClear" hidden aria-label="Suche löschen">Löschen</button>
+      </label>
 
-    <ul class="item-list" id="itemList" aria-label="Vorrat"></ul>
+      <ul class="item-list" id="itemList" aria-label="Vorrat"></ul>
 
-    <div class="empty" id="emptyState" hidden>
-      <p class="empty-title" id="emptyTitle">Nichts gefunden</p>
-      <p id="emptyText"></p>
-      <button class="btn btn-big" id="btnResetFilters">Alles zeigen</button>
+      <div class="empty" id="emptyState" hidden>
+        <p class="empty-title" id="emptyTitle">Nichts gefunden</p>
+        <p id="emptyText"></p>
+        <button class="btn btn-big" id="btnResetFilters">Alles zeigen</button>
+      </div>
+
+      <button class="btn brief-toggle" id="btnBackToBrief">Weniger zeigen</button>
     </div>
   </main>
 

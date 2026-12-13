@@ -9,7 +9,7 @@ lokal im Browser (IndexedDB).
 
 ```
 kellervorrat/
-├── index.html              App-Gerüst: Kopfzeile, Dashboard, Liste, Dialoge
+├── index.html              App-Gerüst: Brief-Kopf, Brief, ganzer Vorrat, Dialoge
 ├── manifest.webmanifest    PWA-Manifest (installierbar auf dem Homescreen)
 ├── sw.js                   Service Worker: speichert alle App-Dateien für den Offline-Betrieb
 ├── css/
@@ -26,6 +26,7 @@ kellervorrat/
 │   ├── autobackup.js       Automatische Sicherung (täglich, 14 Tage, Spiegel-Kopie)
 │   ├── theme.js            Farbauswahl: Vorschläge + eigene Farbe, Kontrast wird automatisch gesichert
 │   ├── speech.js           Vorlesen (Sprachausgabe des Handys)
+│   ├── brief.js            Startseite als „Guten-Tag-Brief“: Begrüßung, ein Satz, die nächsten Sachen
 │   ├── reminders.js        MHD-Erinnerungen: Einstellungen, Berechtigung, Prüfung anstoßen
 │   ├── sample-data.js      Beispieldaten für den ersten Start
 │   └── utils.js            Hilfsfunktionen (Datum, Zahlen, Escaping, Download)
@@ -57,7 +58,7 @@ Kamera und Offline-Modus brauchen **HTTPS** (Ausnahme: `localhost`). Am einfachs
 ## Bedienung (für ältere Nutzerinnen und Nutzer optimiert)
 
 - Große Schrift und große Knöpfe sind Standard (im Menü „Mehr“ auf „Normal“ umstellbar), kräftige Kontraste.
-- Startseite zeigt nur Hinweise, Suche, Liste und unten zwei große Knöpfe: **Scannen** und **Ohne Code**.
+- Startseite ist ein kurzer Brief: Datum, „Guten Morgen/Tag/Abend!“, ein Satz („Im Keller sind 9 Sachen. 2 davon sollten Sie sich bald ansehen.“), ein Knopf **Vorlesen** und darunter nur die Sachen, die als Nächstes aufgebraucht werden sollten. **Ganzen Vorrat zeigen** klappt Suche und die ganze Liste mit „Eins dazu/weg“ auf. Unten immer zwei große Knöpfe: **Scannen** und **Ohne Code**.
 - Filter, Einkaufsliste, Erinnerungen, Darstellung und Sicherung liegen im Menü **Mehr**.
 - Wörter statt Symbole: „Eins dazu“, „Eins weg“, „Ändern“; der Haltbarkeits-Status steht als Wort neben der Farbe.
 - Nach jeder Änderung erscheint unten ein großer Knopf **Rückgängig** (10 Sekunden).
