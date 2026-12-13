@@ -34,6 +34,8 @@ const state = {
 // --- Start ----------------------------------------------------------------------------
 
 async function main() {
+  window.kvReady = true; // alle Teile der App sind geladen (siehe Hinweis in index.html)
+  document.getElementById('startHelp')?.remove();
   restoreFilters();
   state.storage = await db.init();
 
@@ -64,7 +66,6 @@ async function main() {
   updateNetStatus();
   applyHashFilter();
   renderAll();
-  registerServiceWorker();
   reminders.startAutoCheck();
   syncPending();
   window.addEventListener('hashchange', () => { applyHashFilter(); renderAll(); });
@@ -404,7 +405,10 @@ async function handleCode(code) {
 
 function hintFor(res) {
   if (res.found) {
-    const img = res.product.imageUrl ? `<img src="${escapeHtml(res.product.imageUrl)}" alt="" loading="lazy">` : '';
+    // Ohne Internet kann das Produktbild nicht geladen werden: dann einfach ausblenden.
+    const img = res.product.imageUrl && navigator.onLine
+      ? `<img src="${escapeHtml(res.product.imageUrl)}" alt="" loading="lazy" onerror="this.remove()">`
+      : '';
     return `${img}<span>Bitte nur noch Anzahl und Datum prüfen, dann auf <strong>Fertig</strong> tippen.</span>`;
   }
   if (res.source === 'offline' || res.source === 'error') {
@@ -710,12 +714,7 @@ async function clearAll() {
   await commit(state.items.map((x) => ({ before: x, after: null })), 'Die Liste ist jetzt leer.');
 }
 
-// --- Offline (Service Worker) -------------------------------------------------------------
-
-function registerServiceWorker() {
-  if (!('serviceWorker' in navigator) || !window.isSecureContext) return;
-  navigator.serviceWorker.register('sw.js').catch((err) => console.warn('Service Worker:', err));
-}
+// Der Service Worker wird in index.html angemeldet (auch wenn ein Modul fehlt).
 
 main().catch((err) => {
   console.error(err);

@@ -328,6 +328,30 @@
 
   <div class="toast-host" id="toastHost" aria-live="polite"></div>
 
+  <script>
+    // Offline-Hilfe unabhängig vom restlichen Code:
+    // 1) Service Worker sofort anmelden (damit Updates und der Offline-Speicher auch dann ankommen,
+    //    wenn ein Teil der App einmal nicht geladen werden konnte).
+    // 2) Startet die App nicht, einen einfachen Hinweis zeigen statt einer leeren Seite.
+    (function () {
+      if ('serviceWorker' in navigator && window.isSecureContext) {
+        navigator.serviceWorker.register('sw.js').catch(function (e) { console.warn('Service Worker:', e); });
+      }
+      setTimeout(function () {
+        if (window.kvReady) return;
+        var box = document.createElement('div');
+        box.id = 'startHelp';
+        box.setAttribute('role', 'alert');
+        box.style.cssText = 'position:fixed;inset:0;z-index:9999;display:flex;flex-direction:column;justify-content:center;gap:20px;padding:28px;background:#fff;color:#111;font:22px/1.45 system-ui,sans-serif;text-align:center';
+        box.innerHTML = '<p style="margin:0"><strong>Die App konnte nicht ganz geladen werden.</strong></p>' +
+          '<p style="margin:0">Bitte die App einmal öffnen, wenn Internet da ist (zum Beispiel oben in der Wohnung). Danach funktioniert sie auch im Keller ohne Internet.</p>' +
+          '<p style="margin:0">Ihre Sachen in der Liste sind nicht verloren.</p>' +
+          '<button type="button" style="font:inherit;font-weight:600;padding:16px;border:0;border-radius:14px;background:#1f6f5c;color:#fff">Nochmal versuchen</button>';
+        box.querySelector('button').onclick = function () { location.reload(); };
+        document.body.appendChild(box);
+      }, 6000);
+    })();
+  </script>
   <script type="module" src="js/app.js"></script>
 </body>
 </html>

@@ -3,8 +3,9 @@
 // 2) prüft das MHD und zeigt Erinnerungen (beim Öffnen der App und per Periodic Background Sync)
 // Bei Änderungen am Code VERSION erhöhen, dann lädt die App die neuen Dateien.
 
-const VERSION = 'v5';
+const VERSION = 'v6';
 const CACHE = `kellervorrat-${VERSION}`;
+// Jede neue Datei der App hier eintragen, sonst fehlt sie ohne Internet.
 const ASSETS = [
   './',
   './index.html',
@@ -22,6 +23,7 @@ const ASSETS = [
   './js/reminders.js',
   './js/autobackup.js',
   './js/theme.js',
+  './js/speech.js',
   './js/utils.js',
   './vendor/zxing.min.js',
   './icons/icon.svg',
@@ -32,7 +34,13 @@ const ASSETS = [
 ];
 
 self.addEventListener('install', (event) => {
-  event.waitUntil(caches.open(CACHE).then((c) => c.addAll(ASSETS)).then(() => self.skipWaiting()));
+  // cache: 'reload' holt jede Datei frisch vom Server (nicht aus dem Browser-Zwischenspeicher),
+  // damit nach einem Update wirklich die neuen Dateien offline bereitliegen.
+  event.waitUntil(
+    caches.open(CACHE)
+      .then((c) => c.addAll(ASSETS.map((url) => new Request(url, { cache: 'reload' }))))
+      .then(() => self.skipWaiting())
+  );
 });
 
 self.addEventListener('activate', (event) => {
@@ -51,7 +59,7 @@ self.addEventListener('fetch', (event) => {
   if (url.origin !== self.location.origin) return;
 
   event.respondWith(
-    caches.match(req, { ignoreSearch: true }).then((cached) => {
+    caches.match(req, { ignoreSearch: true, cacheName: CACHE }).then((cached) => {
       if (cached) return cached;
       return fetch(req).then((res) => {
         if (res.ok) {
@@ -59,7 +67,9 @@ self.addEventListener('fetch', (event) => {
           caches.open(CACHE).then((c) => c.put(req, copy));
         }
         return res;
-      }).catch(() => (req.mode === 'navigate' ? caches.match('./index.html') : Response.error()));
+      }).catch(() => (req.mode === 'navigate'
+        ? caches.match('./index.html', { cacheName: CACHE })
+        : Response.error()));
     })
   );
 });
