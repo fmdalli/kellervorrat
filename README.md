@@ -102,3 +102,4 @@ Wer zuverlässige tägliche Pushes braucht, bräuchte einen kleinen Server (Web 
 - Kategorien, Einheiten, Standard-Lagerorte: `js/items.js` (`CATEGORIES`, `UNITS`, `DEFAULT_LOCATIONS`)
 - Ampel-Grenzen: `EXPIRY_RED_DAYS`, `EXPIRY_YELLOW_DAYS` in `js/items.js`
 - Nach Code-Änderungen `VERSION` in `sw.js` erhöhen, damit installierte Apps die neuen Dateien laden.
+- Jede neue Datei (z. B. ein neues JS-Modul) in die Liste `ASSETS` in `sw.js` eintragen, sonst startet die App ohne Internet nicht.
