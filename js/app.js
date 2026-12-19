@@ -3,7 +3,7 @@
 
 import * as db from './db.js';
 import {
-  applyFilters, collectLocations, createItem, shoppingList, stats, locationLabel, unitLabel,
+  applyFilters, collectLocations, createItem, shoppingList, locationLabel, unitLabel,
 } from './items.js';
 import { buildSampleItems } from './sample-data.js';
 import { lookupBarcode, rememberProduct } from './openfoodfacts.js';
@@ -20,6 +20,7 @@ import * as reminders from './reminders.js';
 import * as theme from './theme.js';
 import * as speech from './speech.js';
 import { PLACEHOLDER_NAME } from './ui.js';
+import { renderBrief, briefData, speechText } from './brief.js';
 
 const FILTER_KEY = 'kellervorrat:filters';
 const THEME_KEY = 'kellervorrat:theme';
@@ -29,6 +30,7 @@ const state = {
   items: [],
   filters: { search: '', location: '', category: '', quick: 'all', sort: 'mhd' },
   storage: 'indexedDB',
+  full: false, // false = Brief (nur das Wichtigste), true = ganzer Vorrat
 };
 
 // --- Start ----------------------------------------------------------------------------
@@ -75,6 +77,7 @@ async function main() {
 function applyHashFilter() {
   if (location.hash === '#bald') {
     state.filters.quick = 'expiring';
+    state.full = true;
     history.replaceState(null, '', location.pathname + location.search);
   }
 }
@@ -83,7 +86,8 @@ function applyHashFilter() {
 
 function noticeInfo() {
   return {
-    expiring: stats(state.items).expiring,
+    // Was bald abläuft, steht schon im Brief und oben in der Liste: kein extra Hinweis.
+    expiring: 0,
     restock: shoppingList(state.items).length,
     samples: state.items.some((x) => x.sample),
     pending: state.items.filter((x) => x.needsLookup).length,
@@ -105,8 +109,15 @@ function filterText() {
   return parts.join(', ');
 }
 
+/** Ist gerade gefiltert oder gesucht? Dann immer den ganzen Vorrat zeigen. */
+function isFiltered() {
+  const f = state.filters;
+  return !!(f.search || f.location || f.category || f.quick !== 'all');
+}
+
 function renderAll() {
-  const s = stats(state.items);
+  if (isFiltered()) state.full = true;
+  renderBrief(state.items, { full: state.full });
   const shop = shoppingList(state.items);
   renderNotices(noticeInfo());
   renderFilterOptions(collectLocations(state.items), state.filters);
@@ -114,17 +125,10 @@ function renderAll() {
   renderList(applyFilters(state.items, f), { total: state.items.length }, {
     grouped: f.sort === 'mhd' && !f.search && f.quick === 'all',
   });
-  const inStock = state.items.filter((x) => x.quantity > 0).length;
-  $('#headerSub').textContent = `${todayLabel()} · ${inStock} ${inStock === 1 ? 'Sache' : 'Sachen'} im Keller`;
   $('#shoppingCount').textContent = shop.length ? `${shop.length} Sachen` : 'alles da';
   if ($('#shoppingDialog').open) renderShopping(shop);
   $('#searchClear').hidden = !state.filters.search;
   saveFilters();
-}
-
-function todayLabel() {
-  const d = new Date();
-  return `${new Intl.DateTimeFormat('de-DE', { weekday: 'long' }).format(d)}, ${d.getDate()}.${d.getMonth() + 1}.`;
 }
 
 function saveFilters() {
@@ -134,7 +138,9 @@ function saveFilters() {
 
 function restoreFilters() {
   try {
-    Object.assign(state.filters, JSON.parse(localStorage.getItem(FILTER_KEY) || '{}'));
+    // Nur die Reihenfolge merken: die App startet immer mit dem Brief, ohne Filter.
+    const saved = JSON.parse(localStorage.getItem(FILTER_KEY) || '{}');
+    if (saved.sort) state.filters.sort = saved.sort;
   } catch { /* ignorieren */ }
 }
 
@@ -168,6 +174,7 @@ async function apply(targets, sources, fast) {
 
   if (fast && puts.length === 1 && updateListItem(puts[0])) {
     renderNotices(noticeInfo());
+    renderBrief(state.items, { full: state.full });
   } else {
     renderAll();
   }
@@ -216,11 +223,20 @@ function wireEvents() {
   $('#notices').addEventListener('click', (e) => {
     const action = e.target.closest('[data-notice]')?.dataset.notice;
     if (action === 'show-all') resetFilters();
-    if (action === 'show-expiring') { state.filters.quick = 'expiring'; renderAll(); window.scrollTo({ top: 0 }); }
+    if (action === 'show-expiring') { state.filters.quick = 'expiring'; state.full = true; renderAll(); window.scrollTo({ top: 0 }); }
     if (action === 'open-shopping') openShopping();
     if (action === 'remove-samples') removeSamples();
     if (action === 'sync-pending') syncPending({ manual: true });
   });
+
+  // Brief: ganzen Vorrat zeigen / weniger zeigen, Zeile antippen, Vorlesen
+  $('#btnToggleAll').addEventListener('click', () => setFull(!state.full));
+  $('#btnBackToBrief').addEventListener('click', () => setFull(false));
+  $('#briefList').addEventListener('click', (e) => {
+    const row = e.target.closest('.brief-row');
+    if (row) showItem(row.dataset.id);
+  });
+  $('#btnSpeakBrief').addEventListener('click', speakBrief);
 
   // Suche
   const search = $('#search');
@@ -267,11 +283,11 @@ function wireEvents() {
   // Mehr-Menü: Anzeigen
   $('#btnMenu').addEventListener('click', openMenu);
   document.querySelectorAll('input[name="quick"]').forEach((r) => r.addEventListener('change', () => {
-    state.filters.quick = r.value; renderAll();
+    state.filters.quick = r.value; state.full = true; renderAll();
   }));
-  $('#filterLocation').addEventListener('change', (e) => { state.filters.location = e.target.value; renderAll(); });
-  $('#filterCategory').addEventListener('change', (e) => { state.filters.category = e.target.value; renderAll(); });
-  $('#sortBy').addEventListener('change', (e) => { state.filters.sort = e.target.value; renderAll(); });
+  $('#filterLocation').addEventListener('change', (e) => { state.filters.location = e.target.value; state.full = true; renderAll(); });
+  $('#filterCategory').addEventListener('change', (e) => { state.filters.category = e.target.value; state.full = true; renderAll(); });
+  $('#sortBy').addEventListener('change', (e) => { state.filters.sort = e.target.value; state.full = true; renderAll(); });
 
   // Darstellung
   document.querySelectorAll('input[name="theme"]').forEach((r) => r.addEventListener('change', () => {
@@ -296,6 +312,7 @@ function wireEvents() {
   });
   window.addEventListener('kv:open-filter', (e) => {
     state.filters.quick = e.detail;
+    state.full = true;
     document.querySelectorAll('dialog[open]').forEach((d) => d.close());
     renderAll();
   });
@@ -325,6 +342,32 @@ function wireEvents() {
     if (e.target.type === 'color') { theme.applyAccent(e.target.value); markSwatch(); }
   });
   window.addEventListener('offline', updateNetStatus);
+}
+
+/** Zwischen Brief und ganzem Vorrat wechseln. Zurück zum Brief setzt Suche und Filter zurück. */
+function setFull(full) {
+  if (!full) {
+    state.filters = { ...state.filters, search: '', location: '', category: '', quick: 'all' };
+    $('#search').value = '';
+  }
+  state.full = full;
+  renderAll();
+  if (full) $('#btnToggleAll').scrollIntoView({ block: 'start', behavior: 'smooth' });
+  else window.scrollTo({ top: 0, behavior: 'smooth' });
+}
+
+/** Zeile im Brief angetippt: ganzen Vorrat zeigen und zu dieser Sache springen. */
+function showItem(id) {
+  state.full = true;
+  renderAll();
+  let li = document.querySelector(`.item[data-id="${CSS.escape(id)}"]`);
+  if (!li) { resetFilters(); li = document.querySelector(`.item[data-id="${CSS.escape(id)}"]`); }
+  if (!li) return;
+  li.scrollIntoView({ block: 'center', behavior: 'smooth' });
+  li.classList.remove('flash');
+  void li.offsetWidth; // Animation neu starten
+  li.classList.add('flash');
+  li.querySelector('.item-main')?.focus({ preventScroll: true });
 }
 
 function resetFilters() {
@@ -507,6 +550,22 @@ function speakItem(id, btn) {
     btn.classList.remove('speaking');
     btn.textContent = 'Vorlesen';
   });
+}
+
+function setSpeakBtn(on) {
+  const btn = $('#btnSpeakBrief');
+  btn.classList.toggle('speaking', on);
+  btn.querySelector('span').textContent = on ? 'Stopp' : 'Vorlesen';
+}
+
+function speakBrief() {
+  if (!speech.isSupported()) { toast('Vorlesen ist auf diesem Gerät nicht möglich.'); return; }
+  const wasSpeaking = $('#btnSpeakBrief').classList.contains('speaking');
+  speech.stop();
+  setSpeakBtn(false);
+  if (wasSpeaking) return;
+  setSpeakBtn(true);
+  speech.speak(speechText(briefData(state.items)), () => setSpeakBtn(false));
 }
 
 function speakSoon() {
