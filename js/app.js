@@ -19,12 +19,12 @@ import { debounce, escapeHtml, formatDate, formatNumber } from './utils.js';
 import * as reminders from './reminders.js';
 import * as theme from './theme.js';
 import * as speech from './speech.js';
+import * as fontsize from './fontsize.js';
 import { PLACEHOLDER_NAME } from './ui.js';
 import { renderBrief, briefData, speechText } from './brief.js';
 
 const FILTER_KEY = 'kellervorrat:filters';
 const THEME_KEY = 'kellervorrat:theme';
-const SIZE_KEY = 'kellervorrat:size';
 
 const state = {
   items: [],
@@ -69,6 +69,7 @@ async function main() {
   applyHashFilter();
   renderAll();
   reminders.startAutoCheck();
+  maybeAskReminders();
   syncPending();
   window.addEventListener('hashchange', () => { applyHashFilter(); renderAll(); });
 }
@@ -233,8 +234,11 @@ function wireEvents() {
   $('#btnToggleAll').addEventListener('click', () => setFull(!state.full));
   $('#btnBackToBrief').addEventListener('click', () => setFull(false));
   $('#briefList').addEventListener('click', (e) => {
-    const row = e.target.closest('.brief-row');
-    if (row) showItem(row.dataset.id);
+    const btn = e.target.closest('[data-action]');
+    if (!btn) return;
+    const id = btn.closest('.brief-item').dataset.id;
+    if (btn.dataset.action === 'dec') changeQuantity(id, -1);
+    else showItem(id);
   });
   $('#btnSpeakBrief').addEventListener('click', speakBrief);
 
@@ -295,12 +299,16 @@ function wireEvents() {
     document.documentElement.dataset.theme = r.value;
   }));
   document.querySelectorAll('input[name="size"]').forEach((r) => r.addEventListener('change', () => {
-    localStorage.setItem(SIZE_KEY, r.value);
-    document.documentElement.dataset.size = r.value;
+    setFontSize(fontsize.PRESETS[r.value]);
   }));
+  $('#fontSizeRange').addEventListener('input', (e) => setFontSize(Number(e.target.value)));
+  $('#btnFontSmaller').addEventListener('click', () => setFontSize(fontsize.current() - 1));
+  $('#btnFontBigger').addEventListener('click', () => setFontSize(fontsize.current() + 1));
 
   // Erinnerungen
   $('#reminderToggle').addEventListener('change', onReminderToggle);
+  $('#btnAskYes').addEventListener('click', () => answerReminderAsk(true));
+  $('#btnAskNo').addEventListener('click', () => answerReminderAsk(false));
   $('#reminderDays').addEventListener('change', async (e) => {
     const s = await reminders.getSettings();
     await reminders.saveSettings({ ...s, days: Number(e.target.value) });
@@ -638,7 +646,7 @@ async function shareShoppingList() {
 
 async function openMenu() {
   document.querySelectorAll('input[name="theme"]').forEach((r) => { r.checked = r.value === (localStorage.getItem(THEME_KEY) || 'auto'); });
-  document.querySelectorAll('input[name="size"]').forEach((r) => { r.checked = r.value === (localStorage.getItem(SIZE_KEY) || 'large'); });
+  showFontSize(fontsize.current());
   renderFilterOptions(collectLocations(state.items), state.filters);
   updateReminderStatus();
   const snaps = await autobackup.listSnapshots();
@@ -646,6 +654,41 @@ async function openMenu() {
     ? `Die Liste wird jeden Tag automatisch gesichert. Letzte Sicherung: ${formatDate(snaps[0].date)}.`
     : 'Die Liste wird jeden Tag automatisch gesichert.';
   openDialog($('#menuDialog'));
+}
+
+function setFontSize(px) {
+  showFontSize(fontsize.set(px));
+}
+
+/** Schieber, Wort und feste Stufen auf die aktuelle Größe bringen. */
+function showFontSize(px) {
+  $('#fontSizeRange').value = String(px);
+  $('#fontSizeValue').textContent = fontsize.label(px);
+  $('#btnFontSmaller').disabled = px <= fontsize.MIN;
+  $('#btnFontBigger').disabled = px >= fontsize.MAX;
+  document.querySelectorAll('input[name="size"]').forEach((r) => { r.checked = fontsize.PRESETS[r.value] === px; });
+}
+
+/** Einmal freundlich fragen, ob die App an das MHD erinnern soll. */
+async function maybeAskReminders() {
+  if (!reminders.isSupported() || reminders.permission() === 'denied') return;
+  if (await db.getMeta('reminderAsked', false)) return;
+  const s = await reminders.getSettings();
+  if (s.enabled && reminders.permission() === 'granted') return;
+  $('#reminderAsk').hidden = false;
+}
+
+async function answerReminderAsk(yes) {
+  $('#reminderAsk').hidden = true;
+  await db.setMeta('reminderAsked', true);
+  if (!yes) {
+    toast('In Ordnung. Sie können es jederzeit unter „Mehr“ bei „Erinnerungen“ einschalten.', { timeout: 8000 });
+    return;
+  }
+  const res = await reminders.enable((await reminders.getSettings()).days);
+  if (res.ok) toast('Erinnerungen sind eingeschaltet. Die App gibt eine Woche vorher Bescheid.', { timeout: 8000 });
+  else if (res.reason === 'denied') toast('Das Handy hat Nachrichten nicht erlaubt. Sie können es später unter „Mehr“ nochmal versuchen.', { timeout: 10000 });
+  else toast('Dieses Handy kann leider keine Nachrichten zeigen.', { timeout: 8000 });
 }
 
 async function onReminderToggle(e) {

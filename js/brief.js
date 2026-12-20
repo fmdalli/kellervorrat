@@ -87,13 +87,17 @@ export function renderBrief(items, { full }) {
   $('#briefTitle').textContent = d.soon.length ? 'Als Nächstes aufbrauchen' : 'Als Nächstes dran';
   $('#briefList').innerHTML = d.rows.map((it) => {
     const level = expiryStatus(it).level;
-    return `<li><button class="brief-row" data-id="${escapeHtml(it.id)}">
-      <span class="brief-dot dot-${level}" aria-hidden="true"></span>
-      <span class="brief-text">
-        <span class="brief-name">${escapeHtml(it.name)}</span>
-        <span class="brief-info">${escapeHtml(rowInfo(it))}</span>
-      </span>
-    </button></li>`;
+    const name = escapeHtml(it.name);
+    return `<li class="brief-item" data-id="${escapeHtml(it.id)}">
+      <button class="brief-row" data-action="show">
+        <span class="brief-dot dot-${level}" aria-hidden="true"></span>
+        <span class="brief-text">
+          <span class="brief-name">${name}</span>
+          <span class="brief-info">${escapeHtml(rowInfo(it))}</span>
+        </span>
+      </button>
+      <button class="btn brief-minus" data-action="dec" aria-label="${name}: eins weg">Eins weg</button>
+    </li>`;
   }).join('');
   $('#briefMore').hidden = d.more <= 0;
   $('#briefMore').textContent = d.more === 1 ? 'Dazu kommt noch 1 Sache, die bald abläuft.' : `Dazu kommen noch ${d.more} Sachen, die bald ablaufen.`;
