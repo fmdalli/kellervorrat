@@ -57,7 +57,9 @@ Kamera und Offline-Modus brauchen **HTTPS** (Ausnahme: `localhost`). Am einfachs
 
 ## Bedienung (für ältere Nutzerinnen und Nutzer optimiert)
 
-- Große Schrift und große Knöpfe sind Standard (im Menü „Mehr“ auf „Normal“ umstellbar), kräftige Kontraste.
+- Große Schrift und große Knöpfe sind Standard, kräftige Kontraste. **Schriftgröße** (Mehr → Darstellung) frei einstellbar: Kleiner/Größer-Knöpfe, Schieber (15–34 px) und feste Stufen Normal/Groß/Extra groß; Knöpfe wachsen mit.
+- **Eins weg im Brief:** Jede Zeile im Guten-Tag-Brief hat einen eigenen Knopf „Eins weg“ (mit Rückgängig).
+- **Erinnerungen beim ersten Start:** Die App fragt einmal mit einer Karte, ob sie vor dem MHD Bescheid geben soll; „Ja, bitte“ holt die Erlaubnis fürs Handy.
 - Startseite ist ein kurzer Brief: Datum, „Guten Morgen/Tag/Abend!“, ein Satz („Im Keller sind 9 Sachen. 2 davon sollten Sie sich bald ansehen.“), ein Knopf **Vorlesen** und darunter nur die Sachen, die als Nächstes aufgebraucht werden sollten. **Ganzen Vorrat zeigen** klappt Suche und die ganze Liste mit „Eins dazu/weg“ auf. Unten immer zwei große Knöpfe: **Scannen** und **Ohne Code**.
 - Filter, Einkaufsliste, Erinnerungen, Darstellung und Sicherung liegen im Menü **Mehr**.
 - Wörter statt Symbole: „Eins dazu“, „Eins weg“, „Ändern“; der Haltbarkeits-Status steht als Wort neben der Farbe.

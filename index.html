@@ -16,7 +16,11 @@
     (function () {
       var r = document.documentElement;
       r.dataset.theme = localStorage.getItem('kellervorrat:theme') || 'auto';
-      r.dataset.size = localStorage.getItem('kellervorrat:size') || 'large';
+      // Schriftgröße (gleiche Rechnung wie js/fontsize.js)
+      var px = parseFloat(localStorage.getItem('kellervorrat:fontPx'));
+      if (!(px >= 15 && px <= 34)) px = localStorage.getItem('kellervorrat:size') === 'normal' ? 17 : 20;
+      r.style.setProperty('--fs', px + 'px');
+      r.style.setProperty('--tap', Math.max(50, Math.round(px * 3)) + 'px');
       var css = localStorage.getItem('kellervorrat:accentCss');
       if (css) { var st = document.createElement('style'); st.id = 'accentStyle'; st.textContent = css; document.head.appendChild(st); }
     })();
@@ -41,6 +45,16 @@
   <p class="offline-note" id="offlineNote" hidden>Kein Internet. Die Liste funktioniert trotzdem.</p>
 
   <main class="app-main">
+    <!-- Einmalige freundliche Frage nach Erinnerungen -->
+    <section class="ask-card" id="reminderAsk" hidden aria-labelledby="reminderAskTitle">
+      <h2 id="reminderAskTitle">Soll die App Bescheid geben, bevor etwas abläuft?</h2>
+      <p>Dann kommt eine Nachricht aufs Handy, eine Woche bevor das Datum erreicht ist. Gleich fragt das Handy, ob die App Nachrichten schicken darf. Bitte dort auf <strong>Zulassen</strong> tippen.</p>
+      <div class="ask-buttons">
+        <button class="btn btn-primary" id="btnAskYes">Ja, bitte</button>
+        <button class="btn" id="btnAskNo">Nein, danke</button>
+      </div>
+    </section>
+
     <!-- Der Brief: nur das Wichtigste -->
     <section class="brief" aria-labelledby="briefTitle">
       <div id="briefBody">
@@ -280,11 +294,19 @@
 
       <section class="menu-section">
         <h3>Darstellung</h3>
-        <span class="label">Schrift</span>
-        <div class="segmented" role="radiogroup" aria-label="Schriftgröße">
-          <label><input type="radio" name="size" value="large"><span>Groß</span></label>
-          <label><input type="radio" name="size" value="normal"><span>Normal</span></label>
+        <span class="label" id="fontSizeLabel">Schriftgröße</span>
+        <div class="size-control" role="group" aria-labelledby="fontSizeLabel">
+          <button type="button" class="btn size-step" id="btnFontSmaller"><span aria-hidden="true" class="size-a size-a-small">A</span>Kleiner</button>
+          <output class="size-value" id="fontSizeValue" aria-live="polite">Groß</output>
+          <button type="button" class="btn size-step" id="btnFontBigger"><span aria-hidden="true" class="size-a size-a-big">A</span>Größer</button>
         </div>
+        <input type="range" class="size-range" id="fontSizeRange" min="15" max="34" step="1" aria-label="Schriftgröße stufenlos">
+        <div class="segmented" role="radiogroup" aria-label="Feste Schriftgrößen">
+          <label><input type="radio" name="size" value="normal"><span>Normal</span></label>
+          <label><input type="radio" name="size" value="large"><span>Groß</span></label>
+          <label><input type="radio" name="size" value="xl"><span>Extra groß</span></label>
+        </div>
+        <p class="size-preview">So groß ist die Schrift jetzt. Passt es so?</p>
         <span class="label">Farbe</span>
         <div class="swatches" id="swatches" role="radiogroup" aria-label="Farbe der App"></div>
         <p class="color-note">Jede Farbe wird automatisch so angepasst, dass die Schrift gut lesbar bleibt.</p>
