@@ -158,14 +158,13 @@ svg { width: 1.2em; height: 1.2em; fill: currentColor; flex-shrink: 0; }
 .item-line { flex: 1 0 100%; }
 .item-line.muted { font-size: .92rem; }
 .item-line.pending { font-size: .9rem; font-weight: 700; color: var(--primary-ink); background: var(--primary-soft); padding: 6px 12px; border-radius: 12px; }
-.item-tools { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; padding: 0 12px 10px; }
+.item-tools { display: grid; gap: 8px; padding: 0 12px 10px; }
 .tool-btn {
   min-height: 48px; padding: 0 16px; border: 0; border-radius: 999px;
   background: var(--surface-2); color: var(--text); font-weight: 800; font-size: .88rem;
   box-shadow: inset 0 0 0 1.5px var(--line);
 }
 .tool-btn:active { transform: scale(.97); }
-.tool-btn.speaking { background: var(--primary); color: var(--primary-text); box-shadow: none; }
 .edit-hint {
   position: absolute; top: 14px; right: 14px;
   padding: 6px 14px; border-radius: 999px; background: var(--surface-2);
@@ -214,13 +213,11 @@ svg { width: 1.2em; height: 1.2em; fill: currentColor; flex-shrink: 0; }
 /* --- Leiste unten --- */
 .action-bar {
   position: fixed; left: 0; right: 0; bottom: 0; z-index: 20;
-  display: grid; grid-template-columns: repeat(5, 1fr); gap: 10px;
-  padding: 10px max(14px, calc((100% - 724px) / 2)) calc(14px + var(--safe-bottom));
+  display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 8px;
+  padding: 10px max(14px, calc((100% - 724px) / 2)) calc(12px + var(--safe-bottom));
   background: var(--page); border-top: 1px solid var(--line);
 }
-.btn-action { min-height: calc(var(--tap) + 6px); font-size: min(1.1rem, 5.4vw); padding: 0 10px; white-space: nowrap; }
-#fabScan { grid-column: span 3; }
-#fabAdd { grid-column: span 2; font-size: min(.95rem, 4.6vw); }
+.btn.btn-action { min-height: calc(var(--tap) + 14px); flex-direction: column; gap: 3px; font-size: min(.95rem, 4.6vw); padding: 8px 4px; white-space: nowrap; border-radius: 22px; }
 .btn-action svg { width: 1.4em; height: 1.4em; }
 
 /* --- Knöpfe --- */
@@ -368,6 +365,20 @@ dialog::backdrop { background: rgb(4 12 9 / .55); backdrop-filter: blur(2px); }
 .scan-msg { margin: 0; font-weight: 700; font-size: 1.05rem; }
 .scan-engine { margin: 0; font-size: .8rem; color: var(--muted); }
 
+/* --- Eingabe per Sprache --- */
+.voice-body { justify-items: center; text-align: center; }
+.voice-body p { margin: 0; }
+.voice-mic {
+  width: 96px; height: 96px; margin-top: 10px; border-radius: 50%; display: grid; place-items: center;
+  background: var(--surface-2); color: var(--muted);
+}
+.voice-mic svg { width: 48px; height: 48px; fill: currentColor; }
+.listening .voice-mic { background: var(--primary); color: var(--primary-text); animation: voice-pulse 1.4s ease-in-out infinite; }
+@keyframes voice-pulse { 50% { box-shadow: 0 0 0 16px color-mix(in srgb, var(--primary) 22%, transparent); } }
+.voice-msg { font-size: 1.2rem; font-weight: 800; }
+.voice-text { min-height: 1.4em; font-size: 1.1rem; overflow-wrap: anywhere; }
+.voice-example { color: var(--muted); }
+
 /* --- Einkaufsliste, Sicherungen --- */
 .shopping-list, .restore-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
 .shopping-item {
@@ -500,7 +511,7 @@ dialog::backdrop { background: rgb(4 12 9 / .55); backdrop-filter: blur(2px); }
 
 /* --- Meldungen --- */
 .toast-host {
-  position: fixed; left: 12px; right: 12px; bottom: calc(var(--tap) + 54px + var(--safe-bottom)); z-index: 1000;
+  position: fixed; left: 12px; right: 12px; bottom: calc(var(--tap) + 50px + var(--safe-bottom)); z-index: 1000;
   display: grid; justify-items: center; pointer-events: none;
 }
 .toast {

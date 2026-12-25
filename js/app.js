@@ -18,10 +18,10 @@ import {
 import { debounce, escapeHtml, formatDate, formatNumber } from './utils.js';
 import * as reminders from './reminders.js';
 import * as theme from './theme.js';
-import * as speech from './speech.js';
+import * as voiceInput from './voiceinput.js';
 import * as fontsize from './fontsize.js';
 import { PLACEHOLDER_NAME } from './ui.js';
-import { renderBrief, briefData, speechSentences } from './brief.js';
+import { renderBrief } from './brief.js';
 
 const FILTER_KEY = 'kellervorrat:filters';
 const THEME_KEY = 'kellervorrat:theme';
@@ -71,7 +71,6 @@ async function main() {
   reminders.startAutoCheck();
   maybeAskReminders();
   syncPending();
-  speech.prepareVoice(() => speechSentences(briefData(state.items)));
   window.addEventListener('hashchange', () => { applyHashFilter(); renderAll(); });
 }
 
@@ -213,8 +212,7 @@ function wireEvents() {
     const btn = e.target.closest('[data-action]');
     if (!btn) return;
     const id = btn.closest('.item').dataset.id;
-    if (btn.dataset.action === 'speak') speakItem(id, btn);
-    else if (btn.dataset.action === 'inc') changeQuantity(id, 1);
+    if (btn.dataset.action === 'inc') changeQuantity(id, 1);
     else if (btn.dataset.action === 'dec') changeQuantity(id, -1);
     else if (btn.dataset.action === 'edit') {
       openItemForm({ item: state.items.find((x) => x.id === id), locations: collectLocations(state.items) });
@@ -231,7 +229,7 @@ function wireEvents() {
     if (action === 'sync-pending') syncPending({ manual: true });
   });
 
-  // Brief: ganzen Vorrat zeigen / weniger zeigen, Zeile antippen, Vorlesen
+  // Brief: ganzen Vorrat zeigen / weniger zeigen, Zeile antippen
   $('#btnToggleAll').addEventListener('click', () => setFull(!state.full));
   $('#btnBackToBrief').addEventListener('click', () => setFull(false));
   $('#briefList').addEventListener('click', (e) => {
@@ -252,6 +250,17 @@ function wireEvents() {
   // Hinzufügen
   $('#fabAdd').addEventListener('click', () => openItemForm({ locations: collectLocations(state.items) }));
   $('#fabScan').addEventListener('click', () => openScanner('new'));
+
+  // Sprechen
+  $('#fabSpeak').hidden = !voiceInput.isSupported();
+  $('#fabSpeak').addEventListener('click', openVoice);
+  $('#btnVoiceDone').addEventListener('click', () => voiceInput.stopListening());
+  $('#btnVoiceAgain').addEventListener('click', startListening);
+  $('#btnVoiceType').addEventListener('click', () => {
+    closeDialog($('#voiceDialog'));
+    openItemForm({ locations: collectLocations(state.items) });
+  });
+  $('#voiceDialog').addEventListener('close', () => voiceInput.stopListening({ discard: true }));
 
   // Scanner
   $('#scanDialog').addEventListener('close', () => stopScanner());
@@ -342,7 +351,6 @@ function wireEvents() {
   $('#btnClearAll').addEventListener('click', clearAll);
 
   window.addEventListener('online', () => { updateNetStatus(); syncPending(); renderAll(); });
-  $('#btnSpeakSoon').addEventListener('click', speakSoon);
   $('#swatches').addEventListener('change', (e) => {
     if (e.target.name === 'accent' && e.target.value !== 'custom') { theme.applyAccent(e.target.value); renderSwatches(); }
   });
@@ -549,34 +557,63 @@ async function syncPending({ manual = false } = {}) {
   }
 }
 
-// --- Vorlesen ---------------------------------------------------------------------------------
+// --- Eingabe per Sprache ---------------------------------------------------------------------
 
-function speakItem(id, btn) {
-  const it = state.items.find((x) => x.id === id);
-  if (!it) return;
-  if (!speech.isSupported()) { toast('Vorlesen ist auf diesem Gerät nicht möglich.'); return; }
-  const wasSpeaking = btn.classList.contains('speaking');
-  speech.stop();
-  document.querySelectorAll('.tool-btn.speaking').forEach((b) => { b.classList.remove('speaking'); b.textContent = 'Vorlesen'; });
-  if (wasSpeaking) return;
-  btn.classList.add('speaking');
-  btn.textContent = 'Stopp';
-  speech.speak(speech.itemSentences(it), () => {
-    btn.classList.remove('speaking');
-    btn.textContent = 'Vorlesen';
+const VOICE_ERRORS = {
+  offline: 'Gerade ist kein Internet da. Zum Sprechen braucht das Handy Internet. Bitte tippen Sie es ein.',
+  network: 'Das Internet ist hier zu schwach zum Sprechen. Bitte noch einmal versuchen oder eintippen.',
+  'not-allowed': 'Das Mikrofon ist nicht erlaubt. Bitte in Chrome oben links auf das Schloss tippen und „Mikrofon“ erlauben.',
+  'audio-capture': 'Das Mikrofon geht gerade nicht. Bitte tippen Sie es ein.',
+  'no-speech': 'Ich habe nichts gehört. Bitte noch einmal versuchen.',
+};
+
+function openVoice() {
+  openDialog($('#voiceDialog'));
+  startListening();
+}
+
+function showVoiceError(code) {
+  $('#voiceDialog').classList.remove('listening');
+  $('#voiceMsg').textContent = VOICE_ERRORS[code === 'service-not-allowed' ? 'not-allowed' : code]
+    || 'Das hat nicht geklappt. Bitte noch einmal versuchen oder eintippen.';
+  $('#btnVoiceDone').hidden = true;
+  $('#btnVoiceAgain').hidden = false;
+}
+
+function startListening() {
+  $('#voiceText').textContent = '';
+  if (!navigator.onLine) { showVoiceError('offline'); return; }
+  $('#voiceDialog').classList.add('listening');
+  $('#voiceMsg').textContent = 'Sprechen Sie jetzt.';
+  $('#btnVoiceDone').hidden = false;
+  $('#btnVoiceAgain').hidden = true;
+  voiceInput.listen({
+    onText: (text) => { $('#voiceText').textContent = `„${text}“`; },
+    onDone: handleSpoken,
+    onError: showVoiceError,
   });
 }
 
-function speakSoon() {
-  if (!speech.isSupported()) { toast('Vorlesen ist auf diesem Gerät nicht möglich.'); return; }
-  const soon = applyFilters(state.items, { ...state.filters, search: '', location: '', category: '', quick: 'expiring', sort: 'mhd' });
-  const sentences = soon.length
-    ? [soon.length === 1 ? 'Eine Sache läuft bald ab.' : `${speech.numberWord(soon.length, { start: true })} Sachen laufen bald ab.`,
-      ...soon.flatMap((x) => speech.itemSentences(x))]
-    : ['Im Moment läuft nichts bald ab.'];
-  closeDialog($('#menuDialog'));
-  speech.speak(sentences);
-  toast('Wird vorgelesen …', { action: 'Stopp', onAction: () => speech.stop(), timeout: 15000 });
+function handleSpoken(text) {
+  const locations = collectLocations(state.items);
+  const said = voiceInput.parseSpoken(text, { locations });
+  if (!said.name) {
+    showVoiceError('no-name');
+    $('#voiceMsg').textContent = 'Ich habe nicht verstanden, was es ist. Bitte noch einmal versuchen.';
+    return;
+  }
+  closeDialog($('#voiceDialog'));
+  // Gibt es die Sache schon? Dann Art, Einheit und Platz von dort übernehmen.
+  const known = state.items.find((x) => x.name.toLocaleLowerCase('de-DE') === said.name.toLocaleLowerCase('de-DE'));
+  const base = known
+    ? { name: known.name, brand: known.brand, category: known.category, unit: known.unit, location: known.location, area: known.area }
+    : {};
+  openItemForm({
+    prefill: { ...base, ...said, ...(known ? { name: known.name } : {}) },
+    title: 'Bitte prüfen',
+    hint: `<span>Gehört: „${escapeHtml(text)}“. Stimmt alles? Dann auf <strong>Fertig</strong> tippen.</span>`,
+    locations,
+  });
 }
 
 // --- Farbe ------------------------------------------------------------------------------------

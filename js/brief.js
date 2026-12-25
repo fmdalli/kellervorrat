@@ -5,7 +5,6 @@
 import { $ } from './ui.js';
 import { expiryStatus, isExpiringSoon, unitLabel } from './items.js';
 import { escapeHtml, formatNumber } from './utils.js';
-import { numberWord, stateSentences } from './speech.js';
 
 /** Höchstens so viele Zeilen im Brief, damit es übersichtlich bleibt. */
 const MAX_ROWS = 5;
@@ -48,7 +47,7 @@ function dateTile(mhd, days) {
 }
 
 /** „4 Tage abgelaufen“, „Noch 4 Tage gut“, „Heute aufbrauchen“ … */
-export function whenText(it) {
+function whenText(it) {
   const exp = expiryStatus(it);
   let when;
   if (exp.days === null) when = 'Ohne Datum';
@@ -67,10 +66,6 @@ function amountText(it) {
   return `${formatNumber(it.quantity)} ${unitLabel(it.quantity, it.unit)}`;
 }
 
-export function rowInfo(it) {
-  return `${whenText(it)} · ${amountText(it)}`;
-}
-
 function sachen(n) {
   return `${n} ${n === 1 ? 'Sache' : 'Sachen'}`;
 }
@@ -83,25 +78,6 @@ export function summaryHtml(d) {
   if (!d.soon.length) return `${first} Alles ist noch gut haltbar.`;
   const n = d.soon.length;
   return `${first} <strong>${n === 1 ? '1 davon' : `${n} davon`}</strong> sollten Sie sich bald ansehen.`;
-}
-
-/** Zum Vorlesen: Begrüßung, Überblick und die Sachen im Brief, Satz für Satz. */
-export function speechSentences(d) {
-  const out = [greeting()];
-  if (!d.all) return [...out, 'Ihre Liste ist noch leer.', 'Tippen Sie unten auf Scannen, um die erste Sache hinzuzufügen.'];
-  if (!d.total) return [...out, 'Im Keller ist gerade alles aufgebraucht.'];
-  out.push(d.total === 1 ? 'Im Keller ist eine Sache.' : `Im Keller sind ${numberWord(d.total)} Sachen.`);
-  const n = d.soon.length;
-  if (!n) out.push('Alles ist noch gut haltbar.');
-  else out.push(`${n === 1 ? 'Eine' : numberWord(n, { start: true })} davon sollten Sie sich bald ansehen.`);
-  d.rows.forEach((it, i) => {
-    let intro = 'Dann';
-    if (i === 0) intro = n ? 'Zuerst' : 'Als Nächstes dran';
-    else if (i === d.rows.length - 1) intro = 'Und zum Schluss';
-    out.push(`${intro}: ${it.name}.`, ...stateSentences(it));
-  });
-  if (d.more > 0) out.push(d.more === 1 ? 'Dazu kommt noch eine weitere Sache.' : `Dazu kommen noch ${numberWord(d.more)} weitere Sachen.`);
-  return out;
 }
 
 /**
