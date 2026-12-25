@@ -90,8 +90,6 @@ export function buildPalette(seed) {
     '--primary-text': '#ffffff',
     '--primary-soft': hsl(h, gray ? 10 : Math.min(s, 60), 91),
     '--primary-ink': fit(h, s, 26, -2, '#ffffff', 10).c,
-    '--hero-1': hsl(h, s, Math.max(14, p.l - 9)),
-    '--hero-2': p2.c,
     '--bg': hsl(h, gray ? 6 : 16, 94),
     '--surface-2': hsl(h, gray ? 8 : 14, 90),
     '--surface-3': hsl(h, gray ? 6 : 16, 97),
@@ -109,8 +107,6 @@ export function buildPalette(seed) {
     '--primary-text': darkText,
     '--primary-soft': hsl(h, gray ? 8 : 35, 18),
     '--primary-ink': hsl(h, gray ? 10 : 70, 82),
-    '--hero-1': hsl(h, gray ? 8 : s * 0.55, 11),
-    '--hero-2': hsl(h, gray ? 8 : s * 0.55, 21),
     '--bg': hsl(h, gray ? 6 : 14, 5),
     '--surface': hsl(h, gray ? 6 : 12, 10),
     '--surface-2': hsl(h, gray ? 6 : 12, 15),
@@ -150,9 +146,9 @@ export function applyAccent(seed) {
   localStorage.setItem(KEY, seed);
   localStorage.setItem(CSS_KEY, css);
   const meta = document.querySelectorAll('meta[name="theme-color"]');
-  const { light, dark } = buildPalette(seed);
-  if (meta[0]) meta[0].content = light['--hero-1'];
-  if (meta[1]) meta[1].content = dark['--hero-1'];
+  const { dark } = buildPalette(seed);
+  if (meta[0]) meta[0].content = '#ffffff';
+  if (meta[1]) meta[1].content = dark['--surface'];
 }
 
 export function presetSwatch(seed) {

@@ -25,7 +25,9 @@ export function renderNotices(info) {
   }
   if (info.restock) {
     const n = info.restock;
-    parts.push(notice('restock', `${n} ${n === 1 ? 'Sache' : 'Sachen'} nachkaufen.`, 'Einkaufsliste', 'open-shopping'));
+    parts.push(`<button class="link-row" data-notice="open-shopping">
+      <span>Nachkaufen</span><span class="link-count">${n} ${n === 1 ? 'Sache' : 'Sachen'}</span>
+    </button>`);
   }
   if (info.pending) {
     const n = info.pending;
@@ -138,7 +140,6 @@ function itemHtml(it) {
       ${restock ? '<span class="status status-restock">Nachkaufen</span>' : ''}
     </button>
     <div class="item-tools">
-      <button class="tool-btn" data-action="speak">Vorlesen</button>
       <button class="tool-btn" data-action="edit">Ändern</button>
     </div>
     <div class="qty" role="group" aria-label="Menge von ${escapeHtml(it.name)}">

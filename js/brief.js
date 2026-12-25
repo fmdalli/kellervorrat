@@ -1,5 +1,5 @@
-// Startseite als „Guten-Tag-Brief“: Begrüßung, ein Satz zum Vorrat und die
-// wenigen Sachen, die als Nächstes aufgebraucht werden sollten.
+// Startseite: Begrüßung und die wenigen Sachen, die als Nächstes aufgebraucht
+// werden sollten, jede mit ihrem Datum als Kalenderblatt.
 // Reine Darstellung; Ereignisse verdrahtet app.js.
 
 import { $ } from './ui.js';
@@ -36,12 +36,22 @@ export function briefData(items) {
   return { total: inStock.length, all: items.length, soon, rows, more: soon.length - Math.min(soon.length, MAX_ROWS) };
 }
 
-/** „Seit 4 Tagen abgelaufen“, „Noch 4 Tage gut“, „Heute aufbrauchen“ … */
-export function rowInfo(it) {
+const shortMonth = new Intl.DateTimeFormat('de-DE', { month: 'short' });
+
+/** Datum als Kalenderblatt; das Jahr nur, wenn das Datum weit weg ist. */
+function dateTile(mhd, days) {
+  const [y, m, d] = mhd.split('-').map(Number);
+  const month = shortMonth.format(new Date(y, m - 1, 1)).replace('.', '');
+  const year = Math.abs(days) > 300 ? `<span class="tile-year">${y}</span>` : '';
+  return `<span class="tile-day">${d}.</span><span class="tile-month">${month}</span>${year}`;
+}
+
+/** „4 Tage abgelaufen“, „Noch 4 Tage gut“, „Heute aufbrauchen“ … */
+function whenText(it) {
   const exp = expiryStatus(it);
   let when;
   if (exp.days === null) when = 'Ohne Datum';
-  else if (exp.days < 0) when = `Seit ${-exp.days} ${exp.days === -1 ? 'Tag' : 'Tagen'} abgelaufen`;
+  else if (exp.days < 0) when = `${-exp.days} ${exp.days === -1 ? 'Tag' : 'Tage'} abgelaufen`;
   else if (exp.days === 0) when = 'Heute aufbrauchen';
   else if (exp.days === 1) when = 'Noch 1 Tag gut';
   else if (exp.days < 60) when = `Noch ${exp.days} Tage gut`;
@@ -49,7 +59,11 @@ export function rowInfo(it) {
     const months = Math.round(exp.days / 30.4);
     when = months >= 24 ? `Noch ${Math.round(months / 12)} Jahre gut` : `Noch ${months} Monate gut`;
   }
-  return `${when} · ${formatNumber(it.quantity)} ${unitLabel(it.quantity, it.unit)}`;
+  return when;
+}
+
+function amountText(it) {
+  return `${formatNumber(it.quantity)} ${unitLabel(it.quantity, it.unit)}`;
 }
 
 function sachen(n) {
@@ -66,34 +80,31 @@ export function summaryHtml(d) {
   return `${first} <strong>${n === 1 ? '1 davon' : `${n} davon`}</strong> sollten Sie sich bald ansehen.`;
 }
 
-/** Text zum Vorlesen: Begrüßung, Satz und die Sachen im Brief. */
-export function speechText(d) {
-  const plain = summaryHtml(d).replace(/<[^>]+>/g, '');
-  const rows = d.rows.map((it) => `${it.name}: ${rowInfo(it).replace(' · ', ', ')}.`);
-  const head = d.soon.length ? 'Als Nächstes aufbrauchen:' : 'Als Nächstes dran:';
-  return [greeting(), plain, rows.length ? head : '', ...rows].filter(Boolean).join(' ');
-}
-
 /**
  * Zeichnet Kopf und Brief.
  * full: ganzer Vorrat sichtbar (dann ist der Brief zugeklappt).
  */
 export function renderBrief(items, { full }) {
   const d = briefData(items);
-  $('#heroDate').textContent = longDay.format(new Date());
-  $('#heroGreeting').textContent = greeting();
-  $('#heroText').innerHTML = summaryHtml(d);
+  $('#topDate').textContent = longDay.format(new Date());
+  $('#topGreeting').textContent = greeting();
 
-  $('#briefTitle').textContent = d.soon.length ? 'Als Nächstes aufbrauchen' : 'Als Nächstes dran';
+  $('#briefTitle').textContent = full ? 'Ganzer Vorrat' : d.soon.length ? 'Bald aufbrauchen' : 'Als Nächstes dran';
+  // Ein Satz nur, wenn die Zeilen darunter nicht schon alles sagen.
+  const note = full || d.soon.length ? '' : summaryHtml(d);
+  $('#briefNote').innerHTML = note;
+  $('#briefNote').hidden = !note;
+  $('#briefTitle').hidden = !full && !d.rows.length;
   $('#briefList').innerHTML = d.rows.map((it) => {
-    const level = expiryStatus(it).level;
+    const { level, days } = expiryStatus(it);
     const name = escapeHtml(it.name);
     return `<li class="brief-item" data-id="${escapeHtml(it.id)}">
       <button class="brief-row" data-action="show">
-        <span class="brief-dot dot-${level}" aria-hidden="true"></span>
+        <span class="brief-tile tile-${level}" aria-hidden="true">${dateTile(it.mhd, days)}</span>
         <span class="brief-text">
           <span class="brief-name">${name}</span>
-          <span class="brief-info">${escapeHtml(rowInfo(it))}</span>
+          <span class="brief-when when-${level}">${escapeHtml(whenText(it))}</span>
+          <span class="brief-amount">${escapeHtml(amountText(it))}</span>
         </span>
       </button>
       <button class="btn brief-minus" data-action="dec" aria-label="${name}: eins weg">Eins weg</button>
@@ -103,7 +114,8 @@ export function renderBrief(items, { full }) {
   $('#briefMore').textContent = d.more === 1 ? 'Dazu kommt noch 1 Sache, die bald abläuft.' : `Dazu kommen noch ${d.more} Sachen, die bald ablaufen.`;
   $('#briefBody').hidden = full || !d.rows.length;
   $('#btnToggleAll').hidden = !d.all;
-  $('#btnToggleAll').textContent = full ? 'Weniger zeigen' : 'Ganzen Vorrat zeigen';
+  $('#toggleAllCount').textContent = full ? '' : sachen(d.total);
+  $('#toggleAllText').textContent = full ? 'Weniger zeigen' : 'Ganzen Vorrat zeigen';
   $('#btnToggleAll').setAttribute('aria-expanded', String(full));
   $('#fullView').hidden = !full;
   return d;
