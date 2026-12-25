@@ -441,14 +441,7 @@ dialog::backdrop { background: rgb(4 12 9 / .55); backdrop-filter: blur(2px); }
 
 /* --- Startseite: Zeilen mit Kalenderblatt, getrennt durch feine Linien --- */
 .brief { display: grid; gap: 14px; }
-.brief-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0 12px; }
 .brief-title { margin: 0; font-size: 1.1rem; font-weight: 800; }
-.speak-link {
-  display: inline-flex; align-items: center; gap: 8px; min-height: 48px; padding: 0;
-  border: 0; border-radius: 999px; background: none; color: var(--primary); font-weight: 700; font-size: .88rem;
-}
-.speak-link svg { fill: none; }
-.speak-link.speaking { background: var(--primary); color: var(--primary-text); padding: 0 14px; }
 .brief-note { margin: 0; line-height: 1.4; }
 .brief-list { list-style: none; margin: 0; padding: 0; }
 .brief-item {

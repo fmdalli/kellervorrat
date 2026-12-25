@@ -241,7 +241,6 @@ function wireEvents() {
     if (btn.dataset.action === 'dec') changeQuantity(id, -1);
     else showItem(id);
   });
-  $('#btnSpeakBrief').addEventListener('click', speakBrief);
 
   // Suche
   const search = $('#search');
@@ -566,22 +565,6 @@ function speakItem(id, btn) {
     btn.classList.remove('speaking');
     btn.textContent = 'Vorlesen';
   });
-}
-
-function setSpeakBtn(on) {
-  const btn = $('#btnSpeakBrief');
-  btn.classList.toggle('speaking', on);
-  btn.querySelector('span').textContent = on ? 'Stopp' : 'Vorlesen';
-}
-
-function speakBrief() {
-  if (!speech.isSupported()) { toast('Vorlesen ist auf diesem Gerät nicht möglich.'); return; }
-  const wasSpeaking = $('#btnSpeakBrief').classList.contains('speaking');
-  speech.stop();
-  setSpeakBtn(false);
-  if (wasSpeaking) return;
-  setSpeakBtn(true);
-  speech.speak(speechSentences(briefData(state.items)), () => setSpeakBtn(false));
 }
 
 function speakSoon() {

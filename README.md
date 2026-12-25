@@ -62,7 +62,7 @@ Kamera und Offline-Modus brauchen **HTTPS** (Ausnahme: `localhost`). Am einfachs
 - Große Schrift und große Knöpfe sind Standard, kräftige Kontraste. **Schriftgröße** (Mehr → Darstellung) frei einstellbar: Kleiner/Größer-Knöpfe, Schieber (15–34 px) und feste Stufen Normal/Groß/Extra groß; Knöpfe wachsen mit.
 - **Eins weg auf der Startseite:** Jede Zeile hat einen eigenen Knopf „Eins weg“ (mit Rückgängig).
 - **Erinnerungen beim ersten Start:** Die App fragt einmal mit einer Karte, ob sie vor dem MHD Bescheid geben soll; „Ja, bitte“ holt die Erlaubnis fürs Handy.
-- Startseite: oben nur „Guten Tag!“, Datum und **Mehr**. Darunter **Bald aufbrauchen**: jede Sache mit ihrem Datum als Kalenderblatt (rot, gelb, grün), Resttagen und Menge, dazu ein kleiner Knopf **Vorlesen**. **Ganzen Vorrat zeigen** klappt Suche und die ganze Liste mit „Eins dazu/weg“ auf, **Nachkaufen** öffnet die Einkaufsliste. Unten immer zwei große Knöpfe: **Scannen** und **Ohne Code**.
+- Startseite: oben nur „Guten Tag!“, Datum und **Mehr**. Darunter **Bald aufbrauchen**: jede Sache mit ihrem Datum als Kalenderblatt (rot, gelb, grün), Resttagen und Menge. **Ganzen Vorrat zeigen** klappt Suche und die ganze Liste mit „Eins dazu/weg“ auf, **Nachkaufen** öffnet die Einkaufsliste. Unten immer zwei große Knöpfe: **Scannen** und **Ohne Code**.
 - Filter, Einkaufsliste, Erinnerungen, Darstellung und Sicherung liegen im Menü **Mehr**.
 - Wörter statt Symbole: „Eins dazu“, „Eins weg“, „Ändern“; der Haltbarkeits-Status steht als Wort neben der Farbe.
 - Nach jeder Änderung erscheint unten ein großer Knopf **Rückgängig** (10 Sekunden).

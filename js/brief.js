@@ -118,7 +118,7 @@ export function renderBrief(items, { full }) {
   const note = full || d.soon.length ? '' : summaryHtml(d);
   $('#briefNote').innerHTML = note;
   $('#briefNote').hidden = !note;
-  $('.brief-head').hidden = !full && !d.rows.length;
+  $('#briefTitle').hidden = !full && !d.rows.length;
   $('#briefList').innerHTML = d.rows.map((it) => {
     const { level, days } = expiryStatus(it);
     const name = escapeHtml(it.name);
