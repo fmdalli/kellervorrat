@@ -237,7 +237,7 @@ svg { width: 1.2em; height: 1.2em; fill: currentColor; flex-shrink: 0; }
 @media (min-width: 790px) {
   .action-bar { left: 50%; right: auto; width: 740px; transform: translateX(-50%); }
 }
-.btn-action { min-height: calc(var(--tap) + 18px); flex-direction: column; gap: 3px; font-size: min(1rem, 4.6vw); padding: 8px 4px; white-space: nowrap; border-radius: 20px; }
+.btn.btn-action { min-height: calc(var(--tap) + 18px); flex-direction: column; gap: 3px; font-size: min(1rem, 4.6vw); padding: 8px 4px; white-space: nowrap; border-radius: 20px; }
 .btn-action svg { width: 1.4em; height: 1.4em; }
 
 /* --- Knöpfe --- */
