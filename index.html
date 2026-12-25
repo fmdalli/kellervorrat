@@ -3,8 +3,8 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="theme-color" content="#14513f" media="(prefers-color-scheme: light)">
-  <meta name="theme-color" content="#0b0f10" media="(prefers-color-scheme: dark)">
+  <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#141b19" media="(prefers-color-scheme: dark)">
   <meta name="description" content="Einfache Vorratsliste für den Keller, funktioniert auch ohne Internet.">
   <title>Kellervorrat</title>
   <link rel="manifest" href="manifest.webmanifest">
@@ -27,19 +27,14 @@
   </script>
 </head>
 <body>
-  <header class="hero" id="hero">
-    <div class="hero-top">
-      <p class="hero-date" id="heroDate"></p>
-      <button class="btn btn-more" id="btnMenu" aria-haspopup="dialog">
-        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18v2H3zm0 5h18v2H3zm0 5h18v2H3z"/></svg>
-        Mehr
-      </button>
+  <header class="top">
+    <div class="top-text">
+      <h1 class="top-greeting" id="topGreeting">Guten Tag!</h1>
+      <p class="top-date" id="topDate"></p>
     </div>
-    <h1 class="hero-greeting" id="heroGreeting">Guten Tag!</h1>
-    <p class="hero-text" id="heroText" aria-live="polite"></p>
-    <button class="hero-speak" id="btnSpeakBrief">
-      <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z"/><path d="M15.5 9a4 4 0 0 1 0 6"/><path d="M18 6.5a7.5 7.5 0 0 1 0 11"/></svg>
-      <span>Vorlesen</span>
+    <button class="btn btn-more" id="btnMenu" aria-haspopup="dialog">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18v2H3zm0 5h18v2H3zm0 5h18v2H3z"/></svg>
+      Mehr
     </button>
   </header>
   <p class="offline-note" id="offlineNote" hidden>Kein Internet. Die Liste funktioniert trotzdem.</p>
@@ -57,12 +52,22 @@
 
     <!-- Der Brief: nur das Wichtigste -->
     <section class="brief" aria-labelledby="briefTitle">
+      <div class="brief-head">
+        <h2 class="brief-title" id="briefTitle">Bald aufbrauchen</h2>
+        <button class="speak-link" id="btnSpeakBrief">
+          <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z"/><path d="M15.5 9a4 4 0 0 1 0 6"/><path d="M18 6.5a7.5 7.5 0 0 1 0 11"/></svg>
+          <span>Vorlesen</span>
+        </button>
+      </div>
+      <p class="brief-note" id="briefNote" aria-live="polite" hidden></p>
       <div id="briefBody">
-        <h2 class="brief-title" id="briefTitle">Als Nächstes aufbrauchen</h2>
         <ul class="brief-list" id="briefList"></ul>
         <p class="brief-more" id="briefMore" hidden></p>
       </div>
-      <button class="btn brief-toggle" id="btnToggleAll" aria-controls="fullView" aria-expanded="false">Ganzen Vorrat zeigen</button>
+      <button class="link-row" id="btnToggleAll" aria-controls="fullView" aria-expanded="false">
+        <span id="toggleAllText">Ganzen Vorrat zeigen</span>
+        <span class="link-count" id="toggleAllCount"></span>
+      </button>
     </section>
 
     <!-- Hinweise (unter dem Brief): nur sichtbar, wenn etwas zu tun ist -->

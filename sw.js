@@ -3,7 +3,7 @@
 // 2) prüft das MHD und zeigt Erinnerungen (beim Öffnen der App und per Periodic Background Sync)
 // Bei Änderungen am Code VERSION erhöhen, dann lädt die App die neuen Dateien.
 
-const VERSION = 'v8';
+const VERSION = 'v10';
 const CACHE = `kellervorrat-${VERSION}`;
 // Jede neue Datei der App hier eintragen, sonst fehlt sie ohne Internet.
 const ASSETS = [
