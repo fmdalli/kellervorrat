@@ -8,13 +8,26 @@
 //    (schnell, sehr zuverlässig). Wo es sie nicht gibt: ZXing (liegt lokal in /vendor).
 // 3) Prüfziffer von EAN-13/EAN-8/UPC wird geprüft, damit keine falschen Nummern durchrutschen.
 //    Bei ZXing muss dieselbe Nummer zweimal hintereinander erkannt werden.
+// 4) Das Kamerabild wird selbst auf eine Leinwand (canvas) gezeichnet. Manche Handys zeigen das
+//    <video> in einem abgerundeten Dialog nur schwarz, obwohl die Erkennung Bilder bekommt.
+//    Gescannt wird erst, wenn das Bild kurz zu sehen war.
+// 5) Ist es dunkel (Keller), geht das Licht einmal von selbst an.
 
 const ZXING_SRC = 'vendor/zxing.min.js';
+const CAMERA_KEY = 'kellervorrat:kamera'; // zuletzt benutzte Kamera, damit sie sofort aufgeht
+const MIN_PREVIEW_MS = 700; // so lange ist das Bild mindestens zu sehen, bevor ein Code zählt
+const MAX_BLACK_MS = 2500; // bleibt das Bild schwarz, wird danach trotzdem gescannt
+const FOUND_MS = 700; // so lange bleibt der erkannte Code grün umrandet stehen
+const BLACK_LUMA = 6; // mittlere Helligkeit 0–255
+const DARK_LUMA = 38;
 const FORMATS = ['ean_13', 'ean_8', 'upc_a', 'upc_e', 'code_128', 'code_39', 'itf'];
 
 let stream = null;
 let video = null;
 let running = false;
+let session = 0; // zählt jeden Start/Stopp, damit ein abgebrochener Start nichts mehr öffnet
+let previewFrame = 0;
+let lumaTimer = null;
 let loopTimer = null;
 let backCameras = [];
 let cameraIndex = 0;
@@ -155,12 +168,90 @@ async function improveTrack(track) {
 
 async function openCamera(deviceId) {
   stopStream();
-  stream = await navigator.mediaDevices.getUserMedia(constraintsFor(deviceId));
+  const mine = session;
+  const opened = await navigator.mediaDevices.getUserMedia(constraintsFor(deviceId));
+  if (mine !== session) { // inzwischen geschlossen: Kamera sofort wieder freigeben
+    opened.getTracks().forEach((t) => t.stop());
+    throw new DOMException('Scanner geschlossen', 'AbortError');
+  }
+  stream = opened;
   const track = stream.getVideoTracks()[0];
-  await improveTrack(track);
   video.srcObject = stream;
   await video.play().catch(() => {});
+  improveTrack(track); // nicht darauf warten, das Bild soll sofort da sein
   return track;
+}
+
+function readCamera() {
+  try { return localStorage.getItem(CAMERA_KEY) || null; } catch { return null; }
+}
+
+function rememberCamera(track) {
+  try { localStorage.setItem(CAMERA_KEY, track.getSettings().deviceId || ''); } catch { /* egal */ }
+}
+
+/** Öffnet die Hauptkamera; ab dem zweiten Mal direkt, ohne Umweg über eine andere. */
+async function openBestCamera() {
+  const saved = readCamera();
+  if (saved) {
+    try { return await openCamera(saved); } catch (err) {
+      if (err.name === 'AbortError' || err.name === 'NotAllowedError') throw err;
+    }
+  }
+  let track = await openCamera(null);
+  // Nach der Freigabe kennen wir die Kamera-Namen: Hauptkamera wählen, falls eine andere offen ist.
+  const main = (await listBackCameras().catch(() => []))[0];
+  if (main?.deviceId && main.deviceId !== track.getSettings().deviceId) {
+    try { track = await openCamera(main.deviceId); } catch (err) {
+      if (err.name === 'AbortError') throw err;
+      track = await openCamera(null);
+    }
+  }
+  rememberCamera(track);
+  return track;
+}
+
+// --- Vorschau und Helligkeit ------------------------------------------------------------------
+
+/** Zeichnet das Kamerabild laufend in die Leinwand (wie object-fit: cover). */
+function startPreview(canvas) {
+  const ctx = canvas.getContext('2d', { alpha: false });
+  const draw = () => {
+    previewFrame = requestAnimationFrame(draw);
+    const vw = video.videoWidth;
+    const vh = video.videoHeight;
+    if (video.readyState < 2 || !vw || !vh) return;
+    const dpr = Math.min(2, window.devicePixelRatio || 1);
+    const w = Math.round(canvas.clientWidth * dpr);
+    const h = Math.round(canvas.clientHeight * dpr);
+    if (!w || !h) return;
+    if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; }
+    const scale = Math.max(w / vw, h / vh);
+    const sw = w / scale;
+    const sh = h / scale;
+    ctx.drawImage(video, (vw - sw) / 2, (vh - sh) / 2, sw, sh, 0, 0, w, h);
+  };
+  draw();
+}
+
+function stopPreview() {
+  cancelAnimationFrame(previewFrame);
+  clearInterval(lumaTimer);
+}
+
+/** Mittlere Helligkeit des Kamerabilds (0–255) oder null, solange noch kein Bild da ist. */
+function makeLumaMeter() {
+  const c = document.createElement('canvas');
+  c.width = 32; c.height = 18;
+  const ctx = c.getContext('2d', { willReadFrequently: true });
+  return () => {
+    if (!video || video.readyState < 2 || !video.videoWidth) return null;
+    ctx.drawImage(video, 0, 0, c.width, c.height);
+    const d = ctx.getImageData(0, 0, c.width, c.height).data;
+    let sum = 0;
+    for (let i = 0; i < d.length; i += 4) sum += 0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2];
+    return sum / (d.length / 4);
+  };
 }
 
 function stopStream() {
@@ -172,55 +263,93 @@ function stopStream() {
 
 /**
  * Startet den Scanner im Element mit der ID elementId.
- * onResult(code) wird einmal mit dem ersten sicher erkannten Code aufgerufen.
+ * onResult(code) wird einmal mit dem ersten sicher erkannten Code aufgerufen,
+ * onLight(true), wenn das Licht wegen Dunkelheit von selbst angegangen ist.
  * Liefert { engine, cameras } für die Anzeige.
  */
-export async function startScanner(elementId, onResult) {
+export async function startScanner(elementId, onResult, { onLight } = {}) {
   if (!isCameraSupported()) {
     throw new Error(window.isSecureContext
       ? 'Dieser Browser unterstützt keine Kamera.'
       : 'Die Kamera geht nur über eine sichere Verbindung (https).');
   }
   await stopScanner();
+  const mine = session;
 
   const region = document.getElementById(elementId);
-  region.classList.remove('found');
-  region.innerHTML = '<video playsinline muted autoplay></video><div class="scan-frame" aria-hidden="true"></div>';
+  region.classList.remove('found', 'live');
+  region.innerHTML = `<video playsinline muted autoplay></video><canvas class="scan-view"></canvas>
+    <div class="scan-frame" aria-hidden="true"></div>
+    <p class="scan-wait">Einen Moment, die Kamera geht an …</p>
+    <p class="scan-ok" role="status"></p>`;
   video = region.querySelector('video');
+  video.muted = true;
 
   // Antippen des Bildes stellt neu scharf.
   region.onclick = () => refocus();
 
-  let track = await openCamera(null);
+  // Erkennung schon laden, während die Kamera aufgeht.
+  const enginePromise = nativeEngine().then((native) => native || zxingEngine());
+  enginePromise.catch(() => {}); // Fehler kommt unten beim await an
 
-  // Nach der Freigabe kennen wir die Kamera-Namen: Hauptkamera wählen, falls eine andere offen ist.
+  const track = await openBestCamera();
+  startPreview(region.querySelector('.scan-view'));
+
+  const luma = makeLumaMeter();
+  let firstFrameAt = 0;
+  let visibleAt = 0;
+  let darkCount = 0;
+  let lightTried = false;
+  const checkLight = async () => {
+    const value = luma();
+    if (value === null) return;
+    const now = performance.now();
+    if (!firstFrameAt) firstFrameAt = now;
+    if (!visibleAt && (value > BLACK_LUMA || now - firstFrameAt > MAX_BLACK_MS)) {
+      visibleAt = now;
+      region.classList.add('live');
+    }
+    // Die ersten Bilder sind oft dunkel, bis sich die Kamera eingestellt hat.
+    darkCount = value < DARK_LUMA && now - firstFrameAt > 400 ? darkCount + 1 : 0;
+    if (darkCount >= 2 && !lightTried) {
+      lightTried = true;
+      if (await toggleTorch(true) && mine === session) {
+        if (visibleAt) visibleAt = performance.now(); // mit Licht nochmal kurz zeigen
+        onLight?.(true);
+      }
+    }
+  };
+  lumaTimer = setInterval(checkLight, 150);
+
   backCameras = await listBackCameras().catch(() => []);
-  const currentId = track.getSettings().deviceId;
-  if (backCameras.length > 1 && backCameras[0].deviceId && backCameras[0].deviceId !== currentId) {
-    try { track = await openCamera(backCameras[0].deviceId); } catch { track = await openCamera(null); }
-  }
   cameraIndex = Math.max(0, backCameras.findIndex((c) => c.deviceId === track.getSettings().deviceId));
-
-  engine = (await nativeEngine()) || (await zxingEngine());
+  engine = await enginePromise;
+  if (mine !== session) throw new DOMException('Scanner geschlossen', 'AbortError');
   running = true;
 
   let last = null;
   let count = 0;
   const tick = async () => {
-    if (!running) return;
+    if (!running || mine !== session) return;
     let code = null;
-    if (video.readyState >= 2) {
+    if (visibleAt && performance.now() - visibleAt >= MIN_PREVIEW_MS) {
       try { code = await engine.detect(video); } catch { code = null; }
     }
-    if (!running) return;
+    if (!running || mine !== session) return;
     if (code) {
       count = code === last ? count + 1 : 1;
       last = code;
       if (count >= engine.confirmations) {
         running = false;
+        stopPreview(); // das Bild mit dem Code bleibt kurz stehen
         region.classList.add('found');
+        region.querySelector('.scan-ok').textContent = 'Erkannt';
         if (navigator.vibrate) navigator.vibrate(120);
-        setTimeout(() => { stopScanner(); onResult(code); }, 150);
+        setTimeout(() => {
+          if (mine !== session) return; // inzwischen geschlossen
+          stopScanner();
+          onResult(code);
+        }, FOUND_MS);
         return;
       }
     }
@@ -236,6 +365,7 @@ export async function nextCamera() {
   if (backCameras.length < 2 || !video) return null;
   cameraIndex = (cameraIndex + 1) % backCameras.length;
   const track = await openCamera(backCameras[cameraIndex].deviceId);
+  rememberCamera(track);
   return { index: cameraIndex + 1, total: backCameras.length, label: track.label };
 }
 
@@ -250,8 +380,10 @@ async function refocus() {
 }
 
 export async function stopScanner() {
+  session += 1;
   running = false;
   clearTimeout(loopTimer);
+  stopPreview();
   stopStream();
   if (video) video.srcObject = null;
 }

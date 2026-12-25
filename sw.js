@@ -3,7 +3,7 @@
 // 2) prüft das MHD und zeigt Erinnerungen (beim Öffnen der App und per Periodic Background Sync)
 // Bei Änderungen am Code VERSION erhöhen, dann lädt die App die neuen Dateien.
 
-const VERSION = 'v8';
+const VERSION = 'v9';
 const CACHE = `kellervorrat-${VERSION}`;
 // Jede neue Datei der App hier eintragen, sonst fehlt sie ohne Internet.
 const ASSETS = [
@@ -24,6 +24,10 @@ const ASSETS = [
   './js/autobackup.js',
   './js/theme.js',
   './js/speech.js',
+  './js/voice.js',
+  './vendor/stimme/worker.js',
+  './vendor/stimme/sherpa-onnx-tts.js',
+  './vendor/stimme/sherpa-onnx-wasm.js',
   './js/brief.js',
   './js/fontsize.js',
   './js/utils.js',
@@ -59,6 +63,8 @@ self.addEventListener('fetch', (event) => {
   const url = new URL(req.url);
   // Fremde Anfragen (Open Food Facts, Produktbilder) nicht abfangen.
   if (url.origin !== self.location.origin) return;
+  // Die großen Stimm-Dateien verwaltet js/voice.js in einem eigenen Speicher, der Updates überlebt.
+  if (url.pathname.includes('/vendor/stimme/daten/')) return;
 
   event.respondWith(
     caches.match(req, { ignoreSearch: true, cacheName: CACHE }).then((cached) => {

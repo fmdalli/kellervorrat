@@ -104,12 +104,12 @@ svg { width: 1.2em; height: 1.2em; fill: currentColor; flex-shrink: 0; }
 .hero-text strong { font-weight: 800; }
 .hero-speak {
   justify-self: start; margin-inline: max(0px, calc((100% - 724px) / 2)) auto; width: auto;
-  display: inline-flex; align-items: center; gap: 10px;
-  min-height: 56px; padding: 0 22px; border: 0; border-radius: 999px;
-  background: #fff; color: var(--hero-1); font-weight: 800; font-size: .95rem;
-  box-shadow: 0 2px 10px rgb(0 0 0 / .18);
+  display: inline-flex; align-items: center; gap: 7px;
+  min-height: 44px; padding: 0 15px; border: 0; border-radius: 999px;
+  background: #fff; color: var(--hero-1); font-weight: 800; font-size: .82rem;
+  box-shadow: 0 1px 6px rgb(0 0 0 / .16);
 }
-.hero-speak svg { width: 1.3em; height: 1.3em; fill: none; }
+.hero-speak svg { width: 1.25em; height: 1.25em; fill: none; }
 .hero-speak.speaking { background: var(--yellow-bg); color: var(--yellow-text); }
 .hero-speak:active { transform: scale(.97); }
 .btn.btn-more {
@@ -375,6 +375,15 @@ dialog::backdrop { background: rgb(4 12 9 / .55); backdrop-filter: blur(2px); }
   border-radius: 24px; overflow: hidden; background: #000;
 }
 .scan-region video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.scan-view { position: absolute; inset: 0; width: 100%; height: 100%; }
+.scan-wait, .scan-ok {
+  position: absolute; inset: 0; margin: 0; padding: 20px; display: grid; place-items: center;
+  text-align: center; color: #fff; font-weight: 800;
+}
+.scan-region.live .scan-wait { display: none; }
+.scan-region:not(.live) .scan-frame { display: none; }
+.scan-ok { inset: auto 0 0; padding: 0 0 14px; font-size: 1.5rem; text-shadow: 0 1px 8px #000; }
+.scan-region.found .scan-frame::after { display: none; }
 .scan-frame {
   position: absolute; left: 8%; right: 8%; top: 30%; bottom: 30%;
   border: 4px solid rgb(255 255 255 / .9); border-radius: 18px;
