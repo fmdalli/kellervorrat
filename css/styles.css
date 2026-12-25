@@ -345,6 +345,15 @@ dialog::backdrop { background: rgb(4 12 9 / .55); backdrop-filter: blur(2px); }
   border-radius: 24px; overflow: hidden; background: #000;
 }
 .scan-region video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.scan-view { position: absolute; inset: 0; width: 100%; height: 100%; }
+.scan-wait, .scan-ok {
+  position: absolute; inset: 0; margin: 0; padding: 20px; display: grid; place-items: center;
+  text-align: center; color: #fff; font-weight: 800;
+}
+.scan-region.live .scan-wait { display: none; }
+.scan-region:not(.live) .scan-frame { display: none; }
+.scan-ok { inset: auto 0 0; padding: 0 0 14px; font-size: 1.5rem; text-shadow: 0 1px 8px #000; }
+.scan-region.found .scan-frame::after { display: none; }
 .scan-frame {
   position: absolute; left: 8%; right: 8%; top: 30%; bottom: 30%;
   border: 4px solid rgb(255 255 255 / .9); border-radius: 18px;

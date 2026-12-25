@@ -25,12 +25,14 @@ kellervorrat/
 │   ├── backup.js           Export/Import als JSON und CSV (Excel-freundlich, Semikolon)
 │   ├── autobackup.js       Automatische Sicherung (täglich, 14 Tage, Spiegel-Kopie)
 │   ├── theme.js            Farbauswahl: Vorschläge + eigene Farbe, Kontrast wird automatisch gesichert
-│   ├── speech.js           Vorlesen (Sprachausgabe des Handys)
+│   ├── speech.js           Vorlesen: Sätze bauen und sprechen (natürliche Stimme, sonst die des Handys)
+│   ├── voice.js            Natürliche Stimme: einmal laden, dann ohne Internet auf dem Handy berechnen
 │   ├── brief.js            Startseite: Begrüßung und die nächsten Sachen mit Kalenderblatt
 │   ├── reminders.js        MHD-Erinnerungen: Einstellungen, Berechtigung, Prüfung anstoßen
 │   ├── sample-data.js      Beispieldaten für den ersten Start
 │   └── utils.js            Hilfsfunktionen (Datum, Zahlen, Escaping, Download)
 ├── vendor/
+│   ├── stimme/             Vorlese-Stimme „Thorsten“ (rund 35 MB, siehe LIZENZEN.md)
 │   └── zxing.min.js        ZXing 0.21.3 als Ersatz-Erkennung (lokal, damit sie offline geht; Apache-2.0)
 └── icons/                  App-Icons (SVG + PNG, inkl. maskable)
 ```
@@ -69,7 +71,9 @@ Kamera und Offline-Modus brauchen **HTTPS** (Ausnahme: `localhost`). Am einfachs
   und der Browser wird gebeten, die Daten dauerhaft zu behalten. Gegen Verlust des Handys: „Sicherung verschicken“.
 
 - **Farbe** (Mehr → Darstellung): 7 Vorschläge oder eigene Farbe; Helligkeit wird so angepasst, dass Schrift immer mind. 5:1 (hell) bzw. 7:1 (dunkel) Kontrast hat.
-- **Vorlesen** an jeder Karte und „Vorlesen, was bald abläuft“ im Menü.
+- **Vorlesen** an jeder Karte und „Vorlesen, was bald abläuft“ im Menü. Die natürliche Stimme wird einmal
+  geladen (nicht über Mobilfunk, wenn der Browser das erkennt) und geht danach ohne Internet. Bis dahin spricht die Stimme des Handys.
+- **Scanner:** Das Kamerabild ist immer zuerst zu sehen, dann wird gescannt. Im Dunkeln geht das Licht von selbst an.
 - **Ohne Internet scannen:** Strichcode wird gemerkt („Gescannte Packung“), Name wird automatisch nachgetragen, sobald wieder Internet da ist.
 - **Produkt-Gedächtnis:** Einmal gespeicherte Produkte (Name, Art, Einheit, Ort) werden beim nächsten Scan sofort ohne Internet ausgefüllt.
 

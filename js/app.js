@@ -21,7 +21,7 @@ import * as theme from './theme.js';
 import * as speech from './speech.js';
 import * as fontsize from './fontsize.js';
 import { PLACEHOLDER_NAME } from './ui.js';
-import { renderBrief, briefData, speechText } from './brief.js';
+import { renderBrief, briefData, speechSentences } from './brief.js';
 
 const FILTER_KEY = 'kellervorrat:filters';
 const THEME_KEY = 'kellervorrat:theme';
@@ -71,6 +71,7 @@ async function main() {
   reminders.startAutoCheck();
   maybeAskReminders();
   syncPending();
+  speech.prepareVoice(() => speechSentences(briefData(state.items)));
   window.addEventListener('hashchange', () => { applyHashFilter(); renderAll(); });
 }
 
@@ -262,18 +263,18 @@ function wireEvents() {
   });
   $('#btnNextCamera').addEventListener('click', async () => {
     const r = await nextCamera().catch(() => null);
+    showTorch(false); // die neue Kamera startet ohne Licht
     if (r) $('#scanEngine').textContent = `Kamera ${r.index} von ${r.total}`;
   });
   $('#btnScanManual').addEventListener('click', () => {
     closeDialog($('#scanDialog'));
     if (scanContext === 'new') openItemForm({ locations: collectLocations(state.items) });
   });
-  let torchOn = false;
   $('#btnTorch').addEventListener('click', async () => {
-    torchOn = !torchOn;
-    const ok = await toggleTorch(torchOn);
-    if (!ok) { torchOn = false; toast('Das Licht lässt sich auf diesem Handy nicht einschalten.'); }
-    $('#btnTorch').textContent = torchOn ? 'Licht aus' : 'Licht an';
+    const wanted = !torchOn;
+    const ok = await toggleTorch(wanted);
+    if (!ok) toast('Das Licht lässt sich auf diesem Handy nicht einschalten.');
+    showTorch(ok && wanted);
   });
 
   // Einkaufsliste
@@ -392,6 +393,13 @@ function updateNetStatus() {
 
 let scanContext = 'new'; // 'new' = von der Startseite, 'form' = aus der Eingabemaske
 
+let torchOn = false;
+
+function showTorch(on) {
+  torchOn = on;
+  $('#btnTorch').textContent = on ? 'Licht aus' : 'Licht an';
+}
+
 async function openScanner(context) {
   scanContext = context;
   $('#manualCode').value = '';
@@ -399,19 +407,19 @@ async function openScanner(context) {
   $('#scanEngine').textContent = '';
   $('#btnTorch').hidden = true;
   $('#btnNextCamera').hidden = true;
-  $('#btnTorch').textContent = 'Licht an';
+  showTorch(false);
   $('#btnScanManual').hidden = context === 'form';
   $('#scanRegion').hidden = false;
   $('#scanDialog details').open = false;
   openDialog($('#scanDialog'));
   try {
-    const info = await startScanner('scanRegion', handleCode);
-    if (!$('#scanDialog').open) { stopScanner(); return; }
+    const info = await startScanner('scanRegion', handleCode, { onLight: showTorch });
     $('#scanMsg').textContent = 'Strichcode in den Rahmen halten, etwa eine Handbreit entfernt. Bild antippen stellt scharf.';
     $('#scanEngine').textContent = `${info.engine}${info.cameras > 1 ? ` · ${info.cameras} Kameras` : ''}`;
     $('#btnTorch').hidden = false;
     $('#btnNextCamera').hidden = info.cameras < 2;
   } catch (err) {
+    if (err?.name === 'AbortError') return; // Scanner wurde schon wieder geschlossen
     console.warn(err);
     const denied = err && (err.name === 'NotAllowedError' || err.name === 'SecurityError');
     $('#scanMsg').textContent = denied
@@ -554,7 +562,7 @@ function speakItem(id, btn) {
   if (wasSpeaking) return;
   btn.classList.add('speaking');
   btn.textContent = 'Stopp';
-  speech.speak(speech.itemSentence(it), () => {
+  speech.speak(speech.itemSentences(it), () => {
     btn.classList.remove('speaking');
     btn.textContent = 'Vorlesen';
   });
@@ -573,17 +581,18 @@ function speakBrief() {
   setSpeakBtn(false);
   if (wasSpeaking) return;
   setSpeakBtn(true);
-  speech.speak(speechText(briefData(state.items)), () => setSpeakBtn(false));
+  speech.speak(speechSentences(briefData(state.items)), () => setSpeakBtn(false));
 }
 
 function speakSoon() {
   if (!speech.isSupported()) { toast('Vorlesen ist auf diesem Gerät nicht möglich.'); return; }
   const soon = applyFilters(state.items, { ...state.filters, search: '', location: '', category: '', quick: 'expiring', sort: 'mhd' });
-  const text = soon.length
-    ? `${soon.length} ${soon.length === 1 ? 'Sache läuft' : 'Sachen laufen'} bald ab. ` + soon.map((x) => speech.itemSentence(x)).join(' ')
-    : 'Im Moment läuft nichts bald ab.';
+  const sentences = soon.length
+    ? [soon.length === 1 ? 'Eine Sache läuft bald ab.' : `${speech.numberWord(soon.length, { start: true })} Sachen laufen bald ab.`,
+      ...soon.flatMap((x) => speech.itemSentences(x))]
+    : ['Im Moment läuft nichts bald ab.'];
   closeDialog($('#menuDialog'));
-  speech.speak(text);
+  speech.speak(sentences);
   toast('Wird vorgelesen …', { action: 'Stopp', onAction: () => speech.stop(), timeout: 15000 });
 }
 
