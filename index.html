@@ -37,10 +37,6 @@
     </div>
     <h1 class="hero-greeting" id="heroGreeting">Guten Tag!</h1>
     <p class="hero-text" id="heroText" aria-live="polite"></p>
-    <button class="hero-speak" id="btnSpeakBrief">
-      <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z"/><path d="M15.5 9a4 4 0 0 1 0 6"/><path d="M18 6.5a7.5 7.5 0 0 1 0 11"/></svg>
-      <span>Vorlesen</span>
-    </button>
   </header>
   <p class="offline-note" id="offlineNote" hidden>Kein Internet. Die Liste funktioniert trotzdem.</p>
 
@@ -94,8 +90,13 @@
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5v4h2V5h4V3H5a2 2 0 0 0-2 2zm2 10H3v4a2 2 0 0 0 2 2h4v-2H5v-4zm14 4h-4v2h4a2 2 0 0 0 2-2v-4h-2v4zm0-16h-4v2h4v4h2V5a2 2 0 0 0-2-2zM7 7h2v10H7zm3 0h1v10h-1zm2 0h2v10h-2zm3 0h1v10h-1zm2 0h1v10h-1z"/></svg>
       Scannen
     </button>
+    <button class="btn btn-action" id="fabSpeak">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2a3.5 3.5 0 0 0-3.5 3.5v6a3.5 3.5 0 0 0 7 0v-6A3.5 3.5 0 0 0 12 2zM5 11.5a7 7 0 0 0 6 6.9V22h2v-3.6a7 7 0 0 0 6-6.9h-2a5 5 0 0 1-10 0z"/></svg>
+      Sprechen
+    </button>
     <button class="btn btn-action" id="fabAdd">
-      Ohne Code
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 16.5V20h3.500L17.8 9.700l-3.5-3.500zM20.7 6.800a1 1 0 0 0 0-1.400l-2.1-2.100a1 1 0 0 0-1.4 0l-1.7 1.7 3.5 3.500z"/></svg>
+      Tippen
     </button>
   </nav>
 
@@ -211,6 +212,27 @@
     </footer>
   </dialog>
 
+  <!-- Eingabe per Sprache -->
+  <dialog id="voiceDialog" class="sheet" aria-labelledby="voiceTitle">
+    <header class="sheet-header">
+      <h2 id="voiceTitle">Sprechen</h2>
+      <button type="button" class="btn btn-close" data-close>Schließen</button>
+    </header>
+    <div class="sheet-body voice-body">
+      <div class="voice-mic" aria-hidden="true">
+        <svg viewBox="0 0 24 24"><path d="M12 2a3.5 3.5 0 0 0-3.5 3.500v6a3.5 3.5 0 0 0 7 0v-6A3.5 3.5 0 0 0 12 2zM5 11.500a7 7 0 0 0 6 6.900V22h2v-3.600a7 7 0 0 0 6-6.900h-2a5 5 0 0 1-10 0z"/></svg>
+      </div>
+      <p class="voice-msg" id="voiceMsg" role="status"></p>
+      <p class="voice-text" id="voiceText"></p>
+      <p class="voice-example">Zum Beispiel: „Drei Dosen Tomaten, haltbar bis März 2027“</p>
+    </div>
+    <footer class="sheet-footer">
+      <button type="button" class="btn btn-big" id="btnVoiceType">Tippen</button>
+      <button type="button" class="btn btn-primary btn-big btn-grow" id="btnVoiceDone">Fertig</button>
+      <button type="button" class="btn btn-primary btn-big btn-grow" id="btnVoiceAgain" hidden>Nochmal</button>
+    </footer>
+  </dialog>
+
   <!-- Gescannter Artikel ist schon da -->
   <dialog id="existsDialog" class="sheet sheet-small" aria-labelledby="existsTitle">
     <header class="sheet-header">
@@ -268,9 +290,6 @@
           <select id="sortBy"></select></label>
       </section>
 
-      <button class="btn btn-big menu-row" id="btnSpeakSoon">
-        <span>Vorlesen, was bald abläuft</span>
-      </button>
 
       <section class="menu-section">
         <h3>Erinnerungen</h3>

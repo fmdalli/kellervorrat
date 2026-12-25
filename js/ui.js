@@ -138,7 +138,6 @@ function itemHtml(it) {
       ${restock ? '<span class="status status-restock">Nachkaufen</span>' : ''}
     </button>
     <div class="item-tools">
-      <button class="tool-btn" data-action="speak">Vorlesen</button>
       <button class="tool-btn" data-action="edit">Ändern</button>
     </div>
     <div class="qty" role="group" aria-label="Menge von ${escapeHtml(it.name)}">

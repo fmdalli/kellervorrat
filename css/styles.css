@@ -87,7 +87,7 @@ svg { width: 1.2em; height: 1.2em; fill: currentColor; flex-shrink: 0; }
 .muted { color: var(--muted); margin: 0; }
 .lead { font-size: 1.05rem; margin: 0; }
 
-/* --- Kopf als Brief: Datum, Begrüßung, ein Satz, Vorlesen --- */
+/* --- Kopf als Brief: Datum, Begrüßung, ein Satz --- */
 .hero {
   display: grid; gap: 14px;
   padding: calc(18px + env(safe-area-inset-top, 0px)) 18px 26px;
@@ -102,16 +102,6 @@ svg { width: 1.2em; height: 1.2em; fill: currentColor; flex-shrink: 0; }
 .hero-greeting { margin: 0; font-size: 1.75rem; font-weight: 800; line-height: 1.1; }
 .hero-text { margin: 0; font-size: 1.08rem; line-height: 1.35; }
 .hero-text strong { font-weight: 800; }
-.hero-speak {
-  justify-self: start; margin-inline: max(0px, calc((100% - 724px) / 2)) auto; width: auto;
-  display: inline-flex; align-items: center; gap: 7px;
-  min-height: 44px; padding: 0 15px; border: 0; border-radius: 999px;
-  background: #fff; color: var(--hero-1); font-weight: 800; font-size: .82rem;
-  box-shadow: 0 1px 6px rgb(0 0 0 / .16);
-}
-.hero-speak svg { width: 1.25em; height: 1.25em; fill: none; }
-.hero-speak.speaking { background: var(--yellow-bg); color: var(--yellow-text); }
-.hero-speak:active { transform: scale(.97); }
 .btn.btn-more {
   flex-shrink: 0;
   min-height: 52px; padding: 0 14px; border-radius: 999px;
@@ -182,14 +172,13 @@ svg { width: 1.2em; height: 1.2em; fill: currentColor; flex-shrink: 0; }
 .item-line { flex: 1 0 100%; }
 .item-line.muted { font-size: .92rem; }
 .item-line.pending { font-size: .9rem; font-weight: 700; color: var(--primary-ink); background: var(--primary-soft); padding: 6px 12px; border-radius: 12px; }
-.item-tools { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; padding: 0 12px 10px; }
+.item-tools { display: grid; gap: 8px; padding: 0 12px 10px; }
 .tool-btn {
   min-height: 48px; padding: 0 16px; border: 0; border-radius: 999px;
   background: var(--surface-2); color: var(--text); font-weight: 800; font-size: .88rem;
   box-shadow: inset 0 0 0 1.5px var(--line);
 }
 .tool-btn:active { transform: scale(.97); }
-.tool-btn.speaking { background: var(--primary); color: var(--primary-text); box-shadow: none; }
 .edit-hint {
   position: absolute; top: 14px; right: 14px;
   padding: 6px 14px; border-radius: 999px; background: var(--surface-2);
@@ -238,8 +227,8 @@ svg { width: 1.2em; height: 1.2em; fill: currentColor; flex-shrink: 0; }
 /* --- Schwebende Leiste unten --- */
 .action-bar {
   position: fixed; left: 12px; right: 12px; bottom: calc(12px + var(--safe-bottom)); z-index: 20;
-  display: grid; grid-template-columns: 1fr 1fr; gap: 10px;
-  padding: 10px; border-radius: 28px;
+  display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 8px;
+  padding: 8px; border-radius: 28px;
   background: color-mix(in srgb, var(--surface) 88%, transparent);
   backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px);
   border: 1.5px solid var(--line);
@@ -248,7 +237,7 @@ svg { width: 1.2em; height: 1.2em; fill: currentColor; flex-shrink: 0; }
 @media (min-width: 790px) {
   .action-bar { left: 50%; right: auto; width: 740px; transform: translateX(-50%); }
 }
-.btn-action { min-height: calc(var(--tap) + 6px); font-size: min(1.1rem, 5.4vw); padding: 0 10px; white-space: nowrap; border-radius: 20px; }
+.btn-action { min-height: calc(var(--tap) + 18px); flex-direction: column; gap: 3px; font-size: min(1rem, 4.6vw); padding: 8px 4px; white-space: nowrap; border-radius: 20px; }
 .btn-action svg { width: 1.4em; height: 1.4em; }
 
 /* --- Knöpfe --- */
@@ -397,6 +386,20 @@ dialog::backdrop { background: rgb(4 12 9 / .55); backdrop-filter: blur(2px); }
 .scan-region.found .scan-frame { border-color: #4ee39b; }
 .scan-msg { margin: 0; font-weight: 700; font-size: 1.05rem; }
 .scan-engine { margin: 0; font-size: .8rem; color: var(--muted); }
+
+/* --- Eingabe per Sprache --- */
+.voice-body { justify-items: center; text-align: center; }
+.voice-body p { margin: 0; }
+.voice-mic {
+  width: 96px; height: 96px; margin-top: 10px; border-radius: 50%; display: grid; place-items: center;
+  background: var(--surface-2); color: var(--muted);
+}
+.voice-mic svg { width: 48px; height: 48px; fill: currentColor; }
+.listening .voice-mic { background: var(--primary); color: var(--primary-text); animation: voice-pulse 1.4s ease-in-out infinite; }
+@keyframes voice-pulse { 50% { box-shadow: 0 0 0 16px color-mix(in srgb, var(--primary) 22%, transparent); } }
+.voice-msg { font-size: 1.2rem; font-weight: 800; }
+.voice-text { min-height: 1.4em; font-size: 1.1rem; overflow-wrap: anywhere; }
+.voice-example { color: var(--muted); }
 
 /* --- Einkaufsliste, Sicherungen --- */
 .shopping-list, .restore-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
